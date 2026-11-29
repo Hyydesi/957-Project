@@ -1009,6 +1009,17 @@ html.svc-snap-native{scroll-snap-type:y proximity;}
 .project__tag--b{background:#030700;color:var(--white);}
 .project__tag--c{background:#d1bda5;color:#000;}
 
+/* Keep NEW_PAY's four tags below the balance highlighted on desktop hover. */
+@media(min-width:800px) and (max-width:1250px){
+  .home .works__grid:not(.is-list) .project[data-code="NEW_PAY"] .project__tags{
+    bottom:clamp(3px,calc(3vw - 23px),14px);
+    font-size:clamp(8px,.95vw,16px);
+  }
+  .home .works__grid:not(.is-list) .project[data-code="NEW_PAY"] .project__tag{
+    padding:1px clamp(3px,calc(1vw - 5px),8px);
+  }
+}
+
 /* dim overlay for the non-hovered cards */
 .project__img::after{
   content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
