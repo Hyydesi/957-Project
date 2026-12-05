@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Roboto:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600&family=DM+Sans:wght@400;500;700&family=Chakra+Petch:wght@600&family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=237">
+<link rel="stylesheet" href="styles.css?v=247">
 <link rel="stylesheet" href="klever.css?v=30">
 <link rel="stylesheet" href="echo.css?v=17">
 <script src="page-transition.js?v=2"></script>
@@ -107,12 +107,23 @@
 
   <!-- HERO + ABOUT: the hero holds still (sticky) while About comes over it -->
   <div class="hxab">
-  <!-- HERO (Figma 1574:4234): the heading top-left, the lead bottom-left,
-       the word field under both -->
+  <!-- HERO (Figma 1598:251) -->
   <section class="hx" id="hero" data-theme="dark">
     <!-- NINEFIVE SEVEN typing in and wiping out under the type, lit around the cursor -->
     <canvas class="hx__field" id="heroField" aria-hidden="true"></canvas>
     <h1 class="hx__title" data-cms="hero.title" data-cms-label="Tiêu đề" data-cms-group="Hero">Designing ideas into scalable digital experiences</h1>
+    <div class="hx__computer" aria-hidden="true">
+      <div class="hx__device">
+        <img src="assets/home/hero-imac.png" alt="" width="1254" height="1254" fetchpriority="high">
+        <div class="hx__screen" id="heroTerminal">
+          <canvas class="hx__terminal"></canvas>
+          <div class="hx__wordmark">
+            <img src="assets/hero/wordmark-ninefive.svg" alt="" width="884" height="264">
+            <img src="assets/hero/wordmark-seven.svg" alt="" width="884" height="263">
+          </div>
+        </div>
+      </div>
+    </div>
     <p class="hx__lead" data-cms="hero.lead" data-cms-label="Mô tả" data-cms-group="Hero">We are a design agency helping teams design, build, and scale digital products that actually work and drive real impact.</p>
   </section>
 
@@ -833,7 +844,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
 <script src="projects.js?v=27"></script>
-<script src="script.js?v=130"></script>
+<script src="script.js?v=131"></script>
+<script type="module" src="hero-terminal.js?v=18"></script>
 <script src="fx-tracking.js?v=4"></script>
 <script src="footer-heat.js?v=4"></script>
 <script src="footer-digits.js?v=3"></script>

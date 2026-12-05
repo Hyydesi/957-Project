@@ -89,8 +89,8 @@ document.querySelectorAll('.nav__links a, .menu-link, .menu-sublink, .sfooter__s
 // letters, so wrapping, size and colour match) to know where the ink is; a
 // canvas over the heading plays the reveal while the real text waits hidden,
 // and hands back to it when done. Every h1/h2 plays it once as it comes into
-// view, and again whenever it's hovered; the home hero title (after the loader) and the Works title (after
-// the page transition) are started by their own pages.
+// view. Hover can replay the reveal on other headings. The home hero title
+// after the loader and the Works title after the page transition are started by their own pages.
 const pixelReveal = (() => {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const rand = (i, j, k) => {
@@ -263,7 +263,7 @@ const pixelReveal = (() => {
 
   // and plays again, quicker, whenever the cursor comes onto it (not while
   // it's still building, and not before it has first come in)
-  document.querySelectorAll('h1, h2').forEach((el) => {
+  document.querySelectorAll('h1:not(.hx__title), h2').forEach((el) => {
     el.addEventListener('mouseenter', () => {
       if (still || el.dataset.pxBusy || el.style.visibility === 'hidden') return;
       play(el, { duration: 900, replay: true });
