@@ -8,7 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Roboto:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600&family=DM+Sans:wght@400;500;700&family=Chakra+Petch:wght@600&family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=247">
+<link rel="stylesheet" href="styles.css?v=248">
+<link rel="preload" as="image" href="assets/home/hero-imac-white.png?v=2" fetchpriority="high">
 <link rel="stylesheet" href="klever.css?v=30">
 <link rel="stylesheet" href="echo.css?v=17">
 <script src="page-transition.js?v=2"></script>
@@ -114,7 +115,47 @@
     <h1 class="hx__title" data-cms="hero.title" data-cms-label="Tiêu đề" data-cms-group="Hero">Designing ideas into scalable digital experiences</h1>
     <div class="hx__computer" aria-hidden="true">
       <div class="hx__device">
-        <img src="assets/home/hero-imac.png" alt="" width="1254" height="1254" fetchpriority="high">
+        <svg class="hx__case" viewBox="0 0 1302 1302">
+          <defs>
+            <path id="heroCaseSilhouette" d="M651 74C827 72 1045 82 1133 101C1171 109 1185 132 1194 175C1211 267 1222 521 1223 768C1224 950 1220 1082 1199 1117C1179 1153 1144 1153 1020 1153H292C167 1153 130 1150 110 1131C80 1099 76 1001 76 769C76 520 90 283 107 181C115 129 130 108 166 103C266 83 472 72 651 74Z"/>
+            <path id="heroCaseGlass" d="M254 208H1048A44 33 0 0 1 1092 241V849A26 20 0 0 1 1066 869H236A26 20 0 0 1 210 849V241A44 33 0 0 1 254 208Z"/>
+            <clipPath id="heroCaseOutline">
+              <use href="#heroCaseSilhouette"/>
+            </clipPath>
+            <mask id="heroCaseFinish" maskUnits="userSpaceOnUse" x="0" y="0" width="1302" height="1302">
+              <rect width="1302" height="1302" fill="white"/>
+              <use href="#heroCaseGlass" fill="black"/>
+              <path class="hx__case-opening" fill="black" shape-rendering="crispEdges"/>
+            </mask>
+            <linearGradient id="heroCaseLighting" x1="14%" y1="5%" x2="92%" y2="96%">
+              <stop stop-color="#fff" stop-opacity=".29"/>
+              <stop offset=".38" stop-color="#fff" stop-opacity=".06"/>
+              <stop offset=".56" stop-color="#202227" stop-opacity="0"/>
+              <stop offset="1" stop-color="#202227" stop-opacity=".27"/>
+            </linearGradient>
+            <linearGradient id="heroCaseRim" x1="12%" y1="10%" x2="86%" y2="83%">
+              <stop stop-color="#fff" stop-opacity=".85"/>
+              <stop offset=".43" stop-color="#fff" stop-opacity=".25"/>
+              <stop offset=".62" stop-color="#17191d" stop-opacity=".15"/>
+              <stop offset="1" stop-color="#17191d" stop-opacity=".66"/>
+            </linearGradient>
+            <filter id="heroCaseSoftEdge" x="-15%" y="-15%" width="130%" height="130%">
+              <feGaussianBlur stdDeviation="8"/>
+            </filter>
+          </defs>
+          <g clip-path="url(#heroCaseOutline)">
+            <image href="assets/home/hero-imac.png?v=2" width="1302" height="1302"/>
+            <g mask="url(#heroCaseFinish)">
+              <image href="assets/home/hero-imac-white.png?v=2" width="1302" height="1208"/>
+              <rect width="1302" height="1208" fill="url(#heroCaseLighting)"/>
+              <g fill="none" filter="url(#heroCaseSoftEdge)">
+                <use href="#heroCaseSilhouette" stroke="url(#heroCaseRim)" stroke-width="30"/>
+                <use href="#heroCaseGlass" stroke="#17191d" stroke-opacity=".46" stroke-width="20"/>
+              </g>
+            </g>
+            <rect class="hx__case-hit" width="1302" height="1302" fill="transparent"/>
+          </g>
+        </svg>
         <div class="hx__screen" id="heroTerminal">
           <canvas class="hx__terminal"></canvas>
           <div class="hx__wordmark">
@@ -846,6 +887,7 @@
 <script src="projects.js?v=27"></script>
 <script src="script.js?v=131"></script>
 <script type="module" src="hero-terminal.js?v=18"></script>
+<script type="module" src="hero-case.js?v=3"></script>
 <script src="fx-tracking.js?v=4"></script>
 <script src="footer-heat.js?v=4"></script>
 <script src="footer-digits.js?v=3"></script>
