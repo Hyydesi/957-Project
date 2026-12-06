@@ -32,6 +32,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
+import { createAtmosphere } from './hero-atmosphere.js?v=3';
+
 const INTRO_SECONDS = 2;
 const MAX_CLICKS = 4;
 const CLICK_SECONDS = { glitch: 0.7, degauss: 1.6 };
@@ -203,6 +205,8 @@ uniform float uChromaticAberration;
 uniform float uDither;
 uniform float uCurvature;
 uniform vec3 uTint;
+uniform vec3 uRevealBackground;
+uniform vec3 uRevealArtwork;
 uniform float uBrightness;
 uniform float uLightMode;
 uniform sampler2D uRings0;
@@ -427,7 +431,8 @@ float revealEdge(vec2 p) {
 
 void main() {
   time = iTime * 0.333333;
-  vec2 uv = gl_FragCoord.xy / iResolution.xy;
+  vec2 frameUV = gl_FragCoord.xy / iResolution.xy;
+  vec2 uv = frameUV;
 
   if (uCurvature != 0.0) {
     uv = barrel(uv);
@@ -504,12 +509,9 @@ void main() {
   col += (vec3(1.0) - uTint) * min(raw, vec3(1.0)) * heat * uMouseGlow * 0.6;
   col *= uBrightness;
   if (revealTiger) {
-    // Electric blue #0A87FE and red-orange #FF604C sampled from the CRT reference.
-    const vec3 backgroundTint = vec3(10.0, 135.0, 254.0) / 255.0;
-    const vec3 artworkTint = vec3(255.0, 96.0, 76.0) / 255.0;
     float rim = 1.0 - smoothstep(0.0, 0.045, edge);
     vec3 light = raw * uBrightness * (1.14 + 0.09 * rim);
-    col = min(light, vec3(1.0)) * mix(backgroundTint, artworkTint, tigerCoverage);
+    col = min(light, vec3(1.0)) * mix(uRevealBackground, uRevealArtwork, tigerCoverage);
   }
 
   if (uVignette > 0.0) {
@@ -544,7 +546,9 @@ void main() {
     col += (rnd - 0.5) * (uDither * 0.003922);
   }
 
-  col = clamp(col, 0.0, 1.0);
+  // Keep the edge of the canvas dark under the curved glass clip.
+  vec2 glassEdge = smoothstep(vec2(0.0035), vec2(0.009), min(frameUV, 1.0 - frameUV));
+  col = clamp(col, 0.0, 1.0) * glassEdge.x * glassEdge.y;
   outColor = vec4(col, max(col.r, max(col.g, col.b)));
 }`;
 
@@ -597,16 +601,16 @@ const settings = {
   gridY: 15,
   digitSize: 1.2,
   timeScale: 0.5,
-  brightness: 0.9,
+  brightness: 1.08,
   glyphs: GLYPHS.blocks,
-  glow: 0.65,
+  glow: 0.82,
   persistence: 0.5,
   mouseReact: true,
   mouseStrength: 0.5,
   mouseGlow: 0.6,
   scramble: 0.5,
   curvature: 0.1,
-  vignette: 0.25,
+  vignette: 0.16,
   clickEffect: CLICKS.glitch,
   clickSeconds: CLICK_SECONDS.glitch,
   scanlineIntensity: 0.3,
@@ -659,9 +663,23 @@ function makeWordmarkMask(parts) {
   return mask;
 }
 
+function finishTerminalBoot(container, mode) {
+  container.setAttribute('data-terminal-booted', mode);
+  container.dispatchEvent(new Event('hero:terminal-ready'));
+}
+
 function renderTerminal(container, canvas) {
-  const crtTint = getComputedStyle(container).getPropertyValue('--crt-tint').trim() || '#ffffff';
-  const tint = [1, 3, 5].map(offset => Number.parseInt(crtTint.slice(offset, offset + 2), 16) / 255);
+  const colors = getComputedStyle(container);
+  const readTint = (name, fallback) => {
+    const hex = colors.getPropertyValue(name).trim() || fallback;
+    return [1, 3, 5].map(offset => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255);
+  };
+  const tint = readTint('--crt-tint', '#ffffff');
+  const revealBackground = readTint('--crt-reveal-background', '#0a87fe');
+  const revealArtwork = readTint('--crt-reveal-artwork', '#ff604c');
+  const caseImage = container.parentElement;
+  const whiteSpill = caseImage.querySelector('.hx__spill-white');
+  const colorSpill = caseImage.querySelector('.hx__spill-color');
   const gl = canvas.getContext('webgl2', {
     alpha: true,
     premultipliedAlpha: true,
@@ -677,6 +695,7 @@ function renderTerminal(container, canvas) {
     gl.deleteProgram(mainShader?.program ?? null);
     return null;
   }
+  const atmosphere = createAtmosphere(container);
   const cu = cellShader.uniforms;
   const mu = mainShader.uniforms;
   const vao = gl.createVertexArray();
@@ -722,6 +741,7 @@ function renderTerminal(container, canvas) {
   const reveal = { x: 0.5, y: 0.5, amount: 0 };
   const clicks = new Float32Array(MAX_CLICKS * 4);
   let clickIndex = 0;
+  let clickUntil = 0;
   let clock = 0;
   let hover = 0;
   let current = 0;
@@ -730,6 +750,8 @@ function renderTerminal(container, canvas) {
   let introClock = settings.pageLoadAnimation && !motion.matches ? 0 : 1;
   let raf = 0;
   let last = 0;
+  let nextFrame = 0;
+  let frameInterval = 0;
   let visible = true;
 
   const layoutCells = s => {
@@ -795,6 +817,16 @@ function renderTerminal(container, canvas) {
   const draw = () => {
     const s = settings;
     const source = targets[current];
+    const revealAmount = tigerReady ? reveal.amount : 0;
+    const pulse = motion.matches ? 1 : 1 + 0.035 * Math.sin(iTime * 3.1) + 0.02 * Math.sin(iTime * 7.4);
+    const power = (0.24 + 0.76 * introClock) * pulse;
+    // The light on the bezel uses the same pulse and reveal as the phosphor.
+    if (whiteSpill && colorSpill) {
+      const white = String(Math.round((0.48 - 0.26 * revealAmount) * power * 100) / 100);
+      const color = String(Math.round(56 * revealAmount * power) / 100);
+      if (whiteSpill.style.opacity !== white) whiteSpill.style.opacity = white;
+      if (colorSpill.style.opacity !== color) colorSpill.style.opacity = color;
+    }
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -813,7 +845,7 @@ function renderTerminal(container, canvas) {
     gl.uniform2f(mu.uWordmarkSize, wordmarkReady ? wordmarkSize[0] : 0, wordmarkSize[1]);
     gl.uniform1i(mu.uTiger, 3);
     gl.uniform2f(mu.uRevealCenter, reveal.x, reveal.y);
-    gl.uniform1f(mu.uReveal, tigerReady ? reveal.amount : 0);
+    gl.uniform1f(mu.uReveal, revealAmount);
     gl.uniform1f(mu.iTime, iTime);
     gl.uniform3f(mu.iResolution, canvas.width, canvas.height, canvas.width / canvas.height);
     gl.uniform1f(mu.uScale, s.scale);
@@ -826,7 +858,9 @@ function renderTerminal(container, canvas) {
     gl.uniform1f(mu.uDither, s.dither);
     gl.uniform1f(mu.uCurvature, s.curvature);
     gl.uniform3fv(mu.uTint, tint);
-    gl.uniform1f(mu.uBrightness, s.brightness);
+    gl.uniform3fv(mu.uRevealBackground, revealBackground);
+    gl.uniform3fv(mu.uRevealArtwork, revealArtwork);
+    gl.uniform1f(mu.uBrightness, s.brightness * pulse);
     gl.uniform1f(mu.uLightMode, s.lightMode ? 1 : 0);
     gl.uniform2i(mu.uOrigin, cells.x, cells.y);
     gl.uniform2i(mu.uCellCount, cells.w, cells.h);
@@ -842,6 +876,7 @@ function renderTerminal(container, canvas) {
     gl.bindVertexArray(vao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
+    atmosphere?.paint(clock, power, revealAmount, motion.matches);
   };
 
   const resize = () => {
@@ -849,6 +884,7 @@ function renderTerminal(container, canvas) {
     if (!container.clientWidth || !container.clientHeight) return;
     view.width = container.clientWidth;
     view.height = container.clientHeight;
+    atmosphere?.resize();
     if (wordmark) {
       const box = wordmark.getBoundingClientRect();
       const { width, height, padding } = wordmarkMask;
@@ -867,7 +903,17 @@ function renderTerminal(container, canvas) {
 
   const frame = now => {
     raf = 0;
-    if (!visible || document.hidden || motion.matches) return;
+    if (!canAnimate()) return;
+    const interacting = introClock < 1 || pointer.inside || reveal.amount > 0.02 || clock < clickUntil;
+    const interval = 1000 / (interacting ? 60 : 30);
+    if (frameInterval !== interval) {
+      frameInterval = interval;
+      nextFrame = now;
+    }
+    raf = requestAnimationFrame(frame);
+    if (now + 0.5 < nextFrame) return;
+    nextFrame = Math.max(nextFrame + interval, now);
+
     const s = settings;
     const elapsed = last ? Math.max(0, (now - last) / 1000) : 1 / 60;
     const dt = clamp(elapsed, 0.001, 1 / 20);
@@ -889,17 +935,21 @@ function renderTerminal(container, canvas) {
     for (let k = 0; k < MAX_CLICKS; k++) {
       if (clicks[k * 4 + 3] > 0 && clock - clicks[k * 4 + 2] > s.clickSeconds) clicks[k * 4 + 3] = 0;
     }
-    layoutCells(s);
     const decay = s.persistence > 0 ? Math.exp(-dt / (0.08 + s.persistence * 1.4)) : 0;
     stepCells(s, decay);
     draw();
     if (introClock < 1) introClock = Math.min(1, introClock + dt / INTRO_SECONDS);
-    raf = requestAnimationFrame(frame);
   };
 
+  function canAnimate() {
+    return visible && !document.hidden && !motion.matches &&
+      !document.documentElement.classList.contains('is-intro-hold');
+  }
+
   function wake() {
-    if (!raf && visible && !document.hidden && !motion.matches) {
+    if (!raf && canAnimate()) {
       last = 0;
+      nextFrame = 0;
       raf = requestAnimationFrame(frame);
     }
   }
@@ -914,6 +964,7 @@ function renderTerminal(container, canvas) {
 
   const listeners = new AbortController();
   const passive = { passive: true, signal: listeners.signal };
+  document.addEventListener('hero:reveal', wake, passive);
   const pointAtScreen = event => {
     if (event.pointerType === 'touch') return;
     const point = locate(event);
@@ -941,6 +992,7 @@ function renderTerminal(container, canvas) {
     const { x, y } = locate(event);
     clicks.set([x, y, clock, 1], clickIndex * 4);
     clickIndex = (clickIndex + 1) % MAX_CLICKS;
+    clickUntil = clock + settings.clickSeconds;
     wake();
   }, passive);
   document.addEventListener('visibilitychange', () => {
@@ -957,6 +1009,7 @@ function renderTerminal(container, canvas) {
     if (motion.matches) {
       introClock = 1;
       clicks.fill(0);
+      clickUntil = 0;
       mouse.x = mouse.y = 0.5;
       hover = 0;
       Object.assign(reveal, { x: pointer.x, y: pointer.y, amount: pointer.inside ? 1 : 0 });
@@ -977,8 +1030,8 @@ function renderTerminal(container, canvas) {
   container.setAttribute('data-terminal-ready', '');
 
   const parts = wordmark ? [...wordmark.querySelectorAll('img')] : [];
-  if (parts.length === 2) {
-    Promise.all(parts.map(img => img.decode())).then(() => {
+  const wordmarkBuilt = parts.length === 2
+    ? Promise.all(parts.map(img => img.decode())).then(() => {
       if (listeners.signal.aborted) return;
       const mask = makeWordmarkMask(parts);
       if (!mask) return;
@@ -986,23 +1039,29 @@ function renderTerminal(container, canvas) {
       gl.bindTexture(gl.TEXTURE_2D, wordmarkTexture);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mask);
       wordmarkReady = true;
-      resize();
+      draw();
       container.setAttribute('data-terminal-wordmark', '');
-    }).catch(() => {});
-  }
+    }) : Promise.resolve();
   const tiger = new Image();
   tiger.src = new URL('./assets/home/hero-tiger.png', import.meta.url).href;
-  tiger.decode().then(() => {
+  const tigerBuilt = tiger.decode().then(() => {
     if (listeners.signal.aborted) return;
     gl.bindTexture(gl.TEXTURE_2D, tigerTexture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tiger);
     tigerReady = true;
     draw();
-  }).catch(() => {});
+  });
+  Promise.allSettled([wordmarkBuilt, tigerBuilt]).then(() => {
+    if (listeners.signal.aborted) return;
+    finishTerminalBoot(container, 'webgl');
+  });
 
   return () => {
     container.removeAttribute('data-terminal-ready');
     container.removeAttribute('data-terminal-wordmark');
+    whiteSpill?.style.removeProperty('opacity');
+    colorSpill?.style.removeProperty('opacity');
+    atmosphere?.dispose();
     cancelAnimationFrame(raf);
     listeners.abort();
     resizeObserver.disconnect();
@@ -1024,12 +1083,15 @@ const container = document.getElementById('heroTerminal');
 const canvas = container?.querySelector('canvas');
 if (canvas) {
   let dispose = renderTerminal(container, canvas);
+  if (!dispose) finishTerminalBoot(container, 'fallback');
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
     dispose?.();
     dispose = null;
+    finishTerminalBoot(container, 'fallback');
   });
   canvas.addEventListener('webglcontextrestored', () => {
     dispose = renderTerminal(container, canvas);
+    if (!dispose) finishTerminalBoot(container, 'fallback');
   });
 }

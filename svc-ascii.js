@@ -20,18 +20,16 @@
 // its cells; a few cells twitch a step brighter or darker now and then. Under
 // the characters lies a faint wash of the same light, and a little grain.
 // No WebGL 2, no light: createSvcAscii returns null.
-window.createSvcAscii = function createSvcAscii(canvas) {
+window.createSvcAscii = function createSvcAscii(canvas, { cellSize = 11, maxDpr = 1.5 } = {}) {
   const gl = canvas && canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
   if (!gl) return null;
 
   const CHARS = ' =+xX0S8#@';     // dimmest to brightest
-  const CELL = 11;                 // px, a character cell's height beside the card, at rest
   const REACH = 0.75;              // how far in from the far end the light reaches, as a share of the wall
   const DENSITY = 0.92;            // share of cells that show a character, where the light is full
   const WASH = 0.2;                // the wash under the characters
   const FLICKER = 0.25;            // how much the characters twitch
   const GRAIN = 0.05;
-  const DPR = 1.5;                 // the most device pixels per CSS pixel it draws at
   // the light, from its dim edge to its brightest: kept low and deep, so it
   // glows under the room rather than standing out (the site's red, --red,
   // dimmed, up to a soft warm red)
@@ -172,7 +170,7 @@ window.createSvcAscii = function createSvcAscii(canvas) {
   gl.clearColor(0, 0, 0, 0);
 
   const resize = (w, h) => {
-    const dpr = Math.min(window.devicePixelRatio || 1, DPR);
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     canvas.width = Math.round(Math.max(1, w) * dpr);
     canvas.height = Math.round(Math.max(1, h) * dpr);
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -195,13 +193,13 @@ window.createSvcAscii = function createSvcAscii(canvas) {
   };
   // the grid, fixed once from the left wall at rest (the far end at the
   // screen's corners, the near one the card's side), so it stays put on the
-  // walls as they turn: rows CELL tall beside the card, and characters there
+  // walls as they turn: rows cellSize tall beside the card, and characters there
   // a little wider than the font's
   const grid = (cardLeft, cardTop, cardBottom, h) => {
     const m = toQuad([0, 0], [cardLeft, cardTop], [cardLeft, cardBottom], [0, h]);
-    const rows = Math.max(4, Math.round((cardBottom - cardTop) / CELL));
+    const rows = Math.max(4, Math.round((cardBottom - cardTop) / cellSize));
     const perU = (at(m, 1, 0.5)[0] - at(m, 0.99, 0.5)[0]) / 0.01;
-    const cols = Math.max(4, Math.round(perU / (CELL * ATLAS_W / ATLAS_H * 1.15)));
+    const cols = Math.max(4, Math.round(perU / (cellSize * ATLAS_W / ATLAS_H * 1.15)));
     gl.uniform2f(u.uGrid, cols, rows);
   };
   // walls: [{ ft, nt, nb, fb, lit, id }] — the far top, near top, near
