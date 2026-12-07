@@ -89,8 +89,8 @@ document.querySelectorAll('.nav__links a, .menu-link, .menu-sublink, .sfooter__s
 // letters, so wrapping, size and colour match) to know where the ink is; a
 // canvas over the heading plays the reveal while the real text waits hidden,
 // and hands back to it when done. Every h1/h2 plays it once as it comes into
-// view, and again whenever it's hovered; the home hero title (after the loader) and the Works title (after
-// the page transition) are started by their own pages.
+// view. Hover can replay the reveal on other headings. The home hero title
+// after the loader and the Works title after the page transition are started by their own pages.
 const pixelReveal = (() => {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const rand = (i, j, k) => {
@@ -263,7 +263,7 @@ const pixelReveal = (() => {
 
   // and plays again, quicker, whenever the cursor comes onto it (not while
   // it's still building, and not before it has first come in)
-  document.querySelectorAll('h1, h2').forEach((el) => {
+  document.querySelectorAll('h1:not(.hx__title), h2').forEach((el) => {
     el.addEventListener('mouseenter', () => {
       if (still || el.dataset.pxBusy || el.style.visibility === 'hidden') return;
       play(el, { duration: 900, replay: true });
@@ -1308,20 +1308,16 @@ function pixelWipeClip(progress, direction) {
   draw();
 })();
 
-// ---------- Word field: NINEFIVE SEVEN typing in and wiping out (hero, Works) ----------
+// ---------- Works word field: NINEFIVE SEVEN typing in and wiping out ----------
 // A dense grid of faint mono "NINEFIVE SEVEN" under the whole stage. Each cell
 // runs its own loop: it waits, types the phrase in letter by letter (the newest
 // letter fainter), holds it, then wipes it out from the left (the letter about
 // to go fainter), and waits again — every cell on its own clock, so the field
 // is never still and never all there. Under the cursor the words light up
 // white and fade back once it moves on; an empty cell types itself in when
-// hovered — except where the cursor is over the page's own type and controls
-// (the nav, and whatever `avoid` names: on the hero its title, lead and
-// media list), which stay clear of the glow. Drawn on a canvas; it only runs
-// while the stage is on screen.
-// One canvas per stage — under the home hero, and under the home Works
-// section, where it rides along at screen height as the section scrolls by.
-const wordField = (field, stage, avoid = '') => {
+// hovered. The page controls stay clear of the glow. The canvas runs while
+// Works is on screen and rides at screen height as the section scrolls by.
+const wordField = (field, stage) => {
   if (!field || !field.getContext) return;
   const ctx = field.getContext('2d');
   const PHRASE = 'NINEFIVE SEVEN';
@@ -1479,7 +1475,6 @@ const wordField = (field, stage, avoid = '') => {
     const PAD = 10;
     const shields = () => [
       ...document.querySelectorAll('.nav__logo, .nav__links, .nav__actions, .nav__menu, .hnav, .rail'),
-      ...(avoid ? stage.querySelectorAll(avoid) : []),
     ];
     const shielded = (x, y) => shields().some((el) => {
       const r = el.getBoundingClientRect();
@@ -1514,8 +1509,6 @@ const wordField = (field, stage, avoid = '') => {
     }).observe(field);
   }
 };
-wordField(document.getElementById('heroField'), document.getElementById('heroField')?.parentElement,
-  '.hx__title, .hx__lead');
 wordField(document.getElementById('worksField'), document.getElementById('works'));
 
 // ---------- Core keyword field: nudot-style dual wave (scroll-driven) ----------
@@ -2355,8 +2348,8 @@ if (lazyVideos.length) {
 // zooms into the 957 mark, which becomes a window onto the Home page; a grey ASCII globe comes up
 // over it, turns half a turn and blows apart, and only then does the page come
 // in: its title building out of pixel blocks, the rest of its type scrambling
-// in, the hero clip arriving in pixel blocks top down. The count rides the turn
-// and waits at HOLD on the page itself; MAX_MS stops a stalled asset from
+// in. The count rides the turn and waits at HOLD for the hero assets and CRT;
+// MAX_MS stops a stalled asset from
 // keeping anyone out.
 const load = document.getElementById('load');
 
@@ -2388,18 +2381,32 @@ if (load && document.documentElement.classList.contains('is-loading')) {
   const HOLD = 92;
   const FULL_MS = 450;      // 100 on 957, a beat, before the way out
   const RISE_MS = 1100;     // the dark rising over the landed cards, in staggered columns
-  const GLOBE_FROM = RISE_MS + 120; // the globe comes up on the dark once it's full
   const GLOBE_IN = 600;     // …growing in
   const TURN_MS = 1500;     // its half turn
   const BLAST_MS = 1600;    // then it blows apart, slowly
-  const PAGE_AT = GLOBE_FROM + TURN_MS + BLAST_MS * 0.5; // the page's type scrambles in as it clears
-  const CLIP_AT = PAGE_AT + 150; // the clip arrives in blocks
-  const CLIP_MS = 1200;
 
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
-  let ready = document.readyState === 'complete';
-  window.addEventListener('load', () => { ready = true; }, { once: true });
+  const heroAssets = Array.from(document.querySelectorAll('#heroCaseWhitePhoto, .hx__case-clear'), async (node) => {
+    const image = new Image();
+    image.src = node.getAttribute('href');
+    await image.decode();
+  });
+  if (document.fonts) {
+    heroAssets.push(
+      document.fonts.load('400 64px Anton'),
+      document.fonts.load('400 24px Roboto'),
+      document.fonts.load('500 16px "Geist Mono"')
+    );
+  }
+  const terminal = document.getElementById('heroTerminal');
+  if (terminal && !terminal.hasAttribute('data-terminal-booted')) {
+    heroAssets.push(new Promise((resolve) => {
+      terminal.addEventListener('hero:terminal-ready', resolve, { once: true });
+    }));
+  }
+  let ready = false;
+  Promise.allSettled(heroAssets).then(() => { ready = true; });
 
   const cardUnit = () => Math.min(load.clientHeight / 963, load.clientWidth / 700);
 
@@ -2434,8 +2441,7 @@ if (load && document.documentElement.classList.contains('is-loading')) {
   setSpin(0, 0);
 
   // ---- the Home page, held back while the loader runs ----
-  // The type that will scramble in waits hidden; the logo fades in; the hero
-  // clip sits under a dark curtain that will lift in blocks.
+  // The type that will scramble in waits hidden while the globe turns.
   const SCRAMBLE_POOL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
   const introTargets = [
     ...document.querySelectorAll('.nav__links > a, .nav__lang span, .nav__pill[data-contact-open]'),
@@ -2448,12 +2454,6 @@ if (load && document.documentElement.classList.contains('is-loading')) {
   document.documentElement.classList.add('is-intro-hold');
   const navLogo = document.querySelector('.nav__logo');
   if (navLogo) navLogo.style.opacity = '0';
-  const heroMedia = document.querySelector('.hero__media');
-  const heroVideo = heroMedia && heroMedia.querySelector('video');
-  const pixels = document.createElement('canvas');
-  pixels.className = 'hero__pixels';
-  pixels.setAttribute('aria-hidden', 'true');
-  if (heroMedia) heroMedia.appendChild(pixels);
 
   // scramble in: every letter starts as a random one and settles left to right
   const scrambleIn = (el, delay) => {
@@ -2493,50 +2493,6 @@ if (load && document.documentElement.classList.contains('is-loading')) {
     introTargets.forEach((el, i) => scrambleIn(el, i * 45));
   };
 
-  // the clip in blocks, top to bottom: each block goes dark → a coarse pixel
-  // of the current frame → the clip, its turn set by its row plus a little luck
-  const revealClip = () => {
-    if (!heroMedia) return;
-    const w = heroMedia.clientWidth;
-    const h = heroMedia.clientHeight;
-    if (!w || !h) { pixels.remove(); return; }
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cell = Math.max(10, Math.round(w / 22));
-    const cols = Math.ceil(w / cell);
-    const rows = Math.ceil(h / cell);
-    pixels.width = Math.round(w * dpr);
-    pixels.height = Math.round(h * dpr);
-    const ctx = pixels.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.imageSmoothingEnabled = false;
-    const small = document.createElement('canvas');
-    small.width = cols;
-    small.height = rows;
-    const sctx = small.getContext('2d');
-    const turn = [];
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) turn.push((r / rows) * 0.72 + Math.random() * 0.2);
-    pixels.classList.add('is-live');
-    const t0 = performance.now();
-    const tick = (now) => {
-      const q = (now - t0) / CLIP_MS;
-      if (heroVideo && heroVideo.readyState >= 2) sctx.drawImage(heroVideo, 0, 0, cols, rows);
-      else { sctx.fillStyle = '#2a2a2a'; sctx.fillRect(0, 0, cols, rows); }
-      ctx.clearRect(0, 0, w, h);
-      ctx.drawImage(small, 0, 0, cols, rows, 0, 0, cols * cell, rows * cell);
-      ctx.fillStyle = '#101010';
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          const local = (q - turn[r * cols + c]) / 0.12;
-          if (local < 0) ctx.fillRect(c * cell, r * cell, cell, cell);
-          else if (local >= 1) ctx.clearRect(c * cell, r * cell, cell, cell);
-        }
-      }
-      if (q < 1.1) requestAnimationFrame(tick);
-      else pixels.remove();
-    };
-    requestAnimationFrame(tick);
-  };
-
   // ---- the ASCII globe ----
   // A sphere of mono characters in red: land (3D value noise on the sphere)
   // in o 0 O @, sea in . : ', both shaded by a light from the upper left. It grows in over the open page while turning half a turn about
@@ -2565,9 +2521,27 @@ if (load && document.documentElement.classList.contains('is-loading')) {
   const LAND = 'o0O@';
   const SEA = ".:'";
 
-  const runGlobe = () => {
-    const gctx = globeCanvas.getContext('2d');
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const releaseHero = (dark) => {
+    dark.classList.add('is-gone');
+    document.documentElement.classList.remove('is-loading', 'is-intro-hold');
+    document.dispatchEvent(new Event('hero:reveal'));
+    if (lenis) { lenis.resize(); lenis.start(); }
+    revealPage();
+  };
+
+  const runGlobe = (dark) => {
+    const gctx = globeCanvas?.getContext('2d');
+    const finish = () => {
+      globeCanvas?.remove();
+      dark.remove();
+    };
+    if (!gctx) {
+      releaseHero(dark);
+      finish();
+      return;
+    }
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     globeCanvas.classList.add('is-on');
@@ -2576,82 +2550,86 @@ if (load && document.documentElement.classList.contains('is-loading')) {
     gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     gctx.textBaseline = 'middle';
     gctx.textAlign = 'center';
-    const box = heroMedia && heroMedia.getBoundingClientRect();
-    const cx = box && box.width ? box.left + box.width / 2 : vw / 2;
-    const cy = box && box.width ? box.top + box.height / 2 : vh / 2;
-    const R = Math.min(vw, vh) * 0.3;
-    const t0 = performance.now();
+    const cx = vw / 2;
+    const cy = vh / 2;
+    const radius = Math.min(vw, vh) * 0.3;
+    const fs = Math.max(7, Math.min(16, radius / 15));
+    const cells = [];
+
+    for (let row = 0, gy = -radius; gy <= radius; row++, gy += fs * 1.05) {
+      for (let col = 0, gx = -radius; gx <= radius; col++, gx += fs * 0.62) {
+        const nx = gx / radius, ny = gy / radius;
+        const d = nx * nx + ny * ny;
+        if (d > 1) continue;
+        const nz = Math.sqrt(1 - d);
+        const lit = clamp01(0.35 + 0.65 * (nz * 0.75 - nx * 0.3 - ny * 0.35));
+        const angle = Math.atan2(ny, nx) + (hash3(col, row, 11) - 0.5) * 1.2;
+        const distance = radius * (0.18 + 1.45 * hash3(col, row, 23) ** 2);
+        const start = hash3(col, row, 37) * 0.27;
+        cells.push({
+          gx, gy, nx, ny, nz, lit, start,
+          blastLand: land(-nx, ny, -nz) > 0.53,
+          dx: Math.cos(angle) * distance,
+          dy: Math.sin(angle) * distance,
+          speck: hash3(col, row, 53) > 0.62,
+          color: 'rgb(' + Math.round(185 + 70 * lit) + ',' + Math.round(14 + 36 * lit) + ',' + Math.round(10 + 26 * lit) + ')'
+        });
+      }
+    }
+
+    // Keep the transition on one clock. If drawing stalls, resume the turn
+    // and dispersal together with the backdrop rather than skipping them.
+    let time = 0;
+    let last = 0;
+    let released = false;
     const tick = (now) => {
-      const t = now - t0;
-      const grow = 1 - Math.pow(1 - clamp01(t / GLOBE_IN), 3);
-      const r = R * (0.35 + 0.65 * grow);
-      const k = clamp01(t / TURN_MS);
-      // half a turn, eased in; it keeps drifting on, slowing, while it blows
-      // apart so the move never stops dead
-      const q = clamp01((t - TURN_MS) / BLAST_MS);
-      const rot = Math.PI * (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2) + 0.35 * (1 - Math.pow(1 - q, 2));
-      // the blast: every letter breaks into a few specks that drift out from
-      // the centre — each its own way and distance, easing out — and fade
-      // evenly; a speck keeps its letter, so nothing flickers
-      const fly = 1 - Math.pow(1 - q, 3);
-      const fade = 1 - Math.pow(q, 1.8);   // holds its light, then lets go at the end
-      const fs = Math.max(7, Math.min(16, R / 15));   // ~48 letters across
-      const cw = fs * 0.62;
-      const lh = fs * 1.05;
-      const scale = r / R;
-      gctx.clearRect(0, 0, vw, vh);
+      const elapsed = last ? now - last : 0;
+      if (last && elapsed < 31) { requestAnimationFrame(tick); return; }
+      last = now;
+      time += Math.min(67, elapsed);
+
+      const q = clamp01((time - TURN_MS) / BLAST_MS);
+      if (q >= 0.24 && !released) {
+        released = true;
+        releaseHero(dark);
+      }
+      if (q >= 1) { finish(); return; }
+
+      const grow = 1 - (1 - clamp01(time / GLOBE_IN)) ** 3;
+      const scale = 0.35 + 0.65 * grow;
+      const k = clamp01(time / TURN_MS);
+      const rot = Math.PI * (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
       const cr = Math.cos(rot), sr = Math.sin(rot);
-      const SPECKS = q > 0 ? 4 : 1;
-      gctx.font = `500 ${fs * scale}px "Geist Mono", "Roboto Mono", monospace`;
-      for (let jj = 0, gy = -R; gy <= R; jj++, gy += lh) {
-        for (let ii = 0, gx = -R; gx <= R; ii++, gx += cw) {
-          const nx = gx / R, ny = gy / R;
-          const d = nx * nx + ny * ny;
-          if (d > 1) continue;
-          const nz = Math.sqrt(1 - d);
-          const px = nx * cr + nz * sr, pz = -nx * sr + nz * cr;
-          const lit = clamp01(0.35 + 0.65 * (nz * 0.75 - nx * 0.3 - ny * 0.35));
-          const isLand = land(px, ny, pz) > 0.53;
-          const base = isLand ? LAND[Math.min(LAND.length - 1, Math.floor(lit * LAND.length))] : SEA[Math.min(SEA.length - 1, Math.floor(lit * SEA.length))];
-          const a0 = (isLand ? 0.55 + 0.45 * lit : 0.4 + 0.35 * lit) * grow;
-          const red = Math.round(185 + 70 * lit), green = Math.round(14 + 36 * lit), blue = Math.round(10 + 26 * lit);
-          const len = Math.sqrt(d) || 0.001;
-          for (let s = 0; s < SPECKS; s++) {
-            let x = cx + gx * scale;
-            let y = cy + gy * scale;
-            let a = a0;
-            let ch = base;
-            if (q > 0) {
-              const h1 = hash3(ii, jj, 11 + s), h2 = hash3(ii, jj, 23 + s), h3 = hash3(ii, jj, 37 + s);
-              // out along the radius, turned up to ±35°, a share of the letters
-              // flung far, most drifting a little way
-              const ang = Math.atan2(ny / len, nx / len) + (h1 - 0.5) * 1.2;
-              // the letter itself only drifts, so the globe thins from the inside
-              // out; its specks are the ones flung wide
-              const out = R * (0.1 + 1.6 * h2 * h2) * fly * (s === 0 ? 0.45 : 1);
-              x += Math.cos(ang) * out;
-              y += Math.sin(ang) * out;
-              a *= fade * (0.6 + 0.4 * h3) * (s === 0 ? 1 : 0.8);
-              if (s > 0) ch = h3 < 0.5 ? '.' : (isLand ? 'o' : ':');
-            }
-            if (a < 0.015) continue;
-            gctx.fillStyle = `rgba(${red},${green},${blue},${a.toFixed(3)})`;
-            gctx.fillText(ch, x, y);
-          }
+      gctx.clearRect(0, 0, vw, vh);
+      gctx.font = '500 ' + fs * scale + 'px "Geist Mono", "Roboto Mono", monospace';
+
+      for (const cell of cells) {
+        const { gx, gy, nx, ny, nz, lit, start, dx, dy } = cell;
+        const isLand = q > 0 ? cell.blastLand : land(nx * cr + nz * sr, ny, -nx * sr + nz * cr) > 0.53;
+        const glyphs = isLand ? LAND : SEA;
+        const glyph = glyphs[Math.min(glyphs.length - 1, Math.floor(lit * glyphs.length))];
+        const local = clamp01((q - start) / (1 - start));
+        const drift = 1 - (1 - local) ** 3;
+        const fade = (1 - local) ** 1.3;
+        const alpha = (isLand ? 0.55 + 0.45 * lit : 0.4 + 0.35 * lit) * grow * fade;
+        if (alpha < 0.015) continue;
+        const x = cx + gx * scale;
+        const y = cy + gy * scale;
+        gctx.fillStyle = cell.color;
+        gctx.globalAlpha = alpha;
+        gctx.fillText(glyph, x + dx * drift * 0.62, y + dy * drift * 0.62);
+        if (local > 0 && cell.speck) {
+          gctx.globalAlpha = alpha * Math.min(0.65, local * 3);
+          gctx.fillText(isLand ? 'o' : '.', x + dx * drift, y + dy * drift);
         }
       }
-      if (t < TURN_MS + BLAST_MS) requestAnimationFrame(tick);
-      else globeCanvas.remove();
+      requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   };
 
   const leave = () => {
     load.classList.add('is-out');
-    document.documentElement.classList.remove('is-loading');
-    if (lenis) lenis.start();
-
-    // The columns cover the loader before the globe appears over the hero.
     const dark = document.createElement('div');
     dark.className = 'load-dark';
     dark.setAttribute('aria-hidden', 'true');
@@ -2664,20 +2642,9 @@ if (load && document.documentElement.classList.contains('is-loading')) {
       if (k < 1) { requestAnimationFrame(rise); return; }
       dark.style.clipPath = 'none';
       load.remove();
-      window.dispatchEvent(new Event('scroll'));
-      window.dispatchEvent(new Event('resize'));
+      runGlobe(dark);
     };
     requestAnimationFrame(rise);
-
-    setTimeout(runGlobe, GLOBE_FROM);
-    // the dark goes as the globe breaks up
-    setTimeout(() => {
-      dark.classList.add('is-gone');
-      setTimeout(() => dark.remove(), 900);
-    }, GLOBE_FROM + TURN_MS);
-    setTimeout(() => document.documentElement.classList.remove('is-intro-hold'), GLOBE_FROM + TURN_MS);
-    setTimeout(revealPage, PAGE_AT);
-    setTimeout(revealClip, CLIP_AT);
   };
 
   // the sheet in flight: in one move it turns a quarter clockwise, flat in its

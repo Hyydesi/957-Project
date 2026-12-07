@@ -2,6 +2,7 @@
   --bg-dark:#0e0e0e;
   --bg-darker:#0b0704;
   --red:#d80000;
+  --red-brand:#d90100;
   --white:#ffffff;
   --dim:#7b7b7b;
   --muted-1:#555555;
@@ -1710,7 +1711,7 @@ body.is-pmodal-open{overflow:hidden;}
    below. The rail and the nav stay put over the page; the menu panel opens
    out of the rail. The Works and Klever pages wear the same rail, nav and
    menu. */
-.home,.works-page,.klever-page{--u:min(100vw / 1920, 100vh / 999);--rail-clear:calc(112 * var(--u));}
+.home,.works-page,.klever-page{--u:min(100vw / 1920, 100vh / 999);--rail-clear:calc(112 * var(--u));--nav-right:calc(28 * var(--u));}
 /* the Klever case study steps in clear of the rail */
 .klever-page main.kl{margin-left:var(--rail-clear);}
 /* its footer alone still runs under the rail, edge to edge */
@@ -1772,7 +1773,7 @@ body.is-pmodal-open{overflow:hidden;}
 
 /* the nav: a grey bar top-right, the links in Anton, the red call button */
 .hnav{
-  position:fixed;z-index:300;top:calc(16 * var(--u));right:calc(28 * var(--u));
+  position:fixed;z-index:300;top:calc(16 * var(--u));right:var(--nav-right);
   display:flex;align-items:center;gap:calc(60 * var(--u));padding-left:calc(32 * var(--u));
   background:#4d4d4d;transition:background-color .4s ease;
 }
@@ -1786,7 +1787,7 @@ body.is-pmodal-open{overflow:hidden;}
 .hnav__cta{
   display:flex;align-items:center;justify-content:center;
   padding:calc(12 * var(--u)) calc(24 * var(--u));line-height:calc(20 * var(--u));
-  background:#d90100;border-radius:2px;cursor:pointer;
+  background:var(--red-brand);border-radius:2px;cursor:pointer;
 }
 .hnav__cta:hover{background:#b50100;}
 /* with the menu open: no bar, bigger links, a white button */
@@ -1840,10 +1841,10 @@ body.is-pmodal-open{overflow:hidden;}
    drum fades up */
 .rail,.hnav{transition:transform .9s cubic-bezier(.16,1,.3,1), opacity .6s ease;}
 .hnav{transition:transform .9s cubic-bezier(.16,1,.3,1), opacity .6s ease, background-color .4s ease;}
-.hx__field{transition:opacity 1.4s ease;}
+.hx__computer{transition:opacity 1.4s ease;}
 .is-intro-hold .rail{transform:translateX(-130%);}
 .is-intro-hold .hnav{transform:translateY(-160%);opacity:0;}
-.is-intro-hold .hx__field{opacity:0;}
+.is-intro-hold .hx__computer{opacity:0;}
 
 /* on the case studies the rail tucks away off the left edge: a thin grey
    strip along the edge is all that shows, and touching it slides the rail
@@ -1865,30 +1866,100 @@ body.is-pmodal-open{overflow:hidden;}
   .is-rail-peek .klever-page .rail-edge::before,.is-menu-open .klever-page .rail-edge::before{opacity:0;}
 }
 
-/* the hero: one dark screen, the heading top-left, the lead bottom-left,
-   the drum through the 957 mark on the right (screened over the dark) */
+/* Red ASCII light fades from the edges toward the iMac. */
 .hxab{position:relative;}
 /* the hero holds still: sticky for as long as About runs over it */
-.hx{position:sticky;top:0;height:100vh;min-height:calc(999 * var(--u));overflow:hidden;background:#101010;isolation:isolate;}
-/* under the type: the old hero's word field, NINEFIVE SEVEN typing in and
-   wiping out all over the frame, lit white around the cursor (wordField,
-   script.js) */
-.hx__field{position:absolute;inset:0;z-index:0;display:block;width:100%;height:100%;pointer-events:none;}
+.hx{
+  --crt-tint:#ffffff;
+  --crt-reveal-background:#0a87fe;
+  --crt-reveal-artwork:#ff604c;
+  --hx-light-x:52%;
+  --hx-light-y:47%;
+  --hx-computer-center:calc(50% + 38 * var(--u));
+  --hx-title-left:calc(143 * var(--u));
+  --hx-title-size:min(calc((50vw - 600 * var(--u)) / 4.76),calc(98 * var(--u)));
+  --hx-title-tracking:-1px;
+  /* The right edge of the 11-letter last line sets the gap to the iMac. */
+  --hx-title-ink:calc(4.74 * var(--hx-title-size) + 11 * var(--hx-title-tracking));
+  position:sticky;top:0;height:100vh;min-height:calc(999 * var(--u));overflow:hidden;isolation:isolate;
+  background:radial-gradient(ellipse 60% 74% at var(--hx-light-x) var(--hx-light-y),#070607 24%,#11080a 65%,#270d11 100%);
+}
+.hx__ascii{
+  position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.64;
+}
+.hx__light{
+  position:absolute;inset:0;z-index:0;opacity:.82;pointer-events:none;
+  background:radial-gradient(ellipse 36% 44% at var(--hx-light-x) var(--hx-light-y),rgba(148,130,132,.09),transparent 92%);
+}
+.hx__light::after{
+  content:"";position:absolute;inset:0;opacity:var(--hx-color-light,0);pointer-events:none;
+  background:
+    radial-gradient(ellipse 42% 50% at var(--hx-light-x) var(--hx-light-y),color-mix(in srgb,var(--crt-reveal-background) 7%,transparent),transparent 84%),
+    radial-gradient(ellipse 34% 26% at var(--hx-light-x) calc(var(--hx-light-y) + 20%),color-mix(in srgb,var(--crt-reveal-artwork) 4%,transparent),transparent 95%);
+}
 .hx__title{
-  position:absolute;z-index:1;left:calc(146 * var(--u));top:calc(57 * var(--u));width:calc(814 * var(--u));margin:0;
+  position:absolute;z-index:1;left:var(--hx-title-left);top:calc(91 * var(--u));width:4.76em;margin:0;
   font-family:var(--font-display);font-weight:400;text-transform:uppercase;
-  font-size:calc(100 * var(--u));line-height:1;letter-spacing:calc(-3 * var(--u));color:var(--white);
+  font-size:var(--hx-title-size);
+  line-height:calc(100 * var(--u));letter-spacing:var(--hx-title-tracking);color:var(--white);
 }
 .hx__lead{
-  position:absolute;z-index:1;left:calc(146 * var(--u));top:calc(795 * var(--u));width:calc(628 * var(--u));margin:0;
-  font-family:var(--font-body);font-weight:400;font-size:calc(32 * var(--u));line-height:1.0006;color:var(--white);
+  position:absolute;z-index:1;left:calc(2 * var(--hx-computer-center) - var(--hx-title-left) - var(--hx-title-ink));
+  top:calc(747 * var(--u));width:calc(370 * var(--u));margin:0;
+  font-family:var(--font-body);font-weight:400;font-size:calc(24 * var(--u));line-height:calc(32.019 * var(--u));color:var(--white);
 }
+.hx__computer{
+  position:absolute;top:calc(24 * var(--u));left:var(--hx-computer-center);transform:translateX(-50%);
+  /* Figma fits the 1302 × 1208 photo to the 952-unit frame by its height. */
+  width:calc(952 * 1302 / 1208 * var(--u));z-index:0;pointer-events:none;
+}
+.hx__device{position:relative;width:100%;aspect-ratio:1;isolation:isolate;}
+.hx__device::before{
+  content:"";position:absolute;pointer-events:none;inset:86.3% -2% 3% 0;
+  background:
+    radial-gradient(ellipse 41% 24% at 49% 23%,#020102 38%,rgba(2,1,2,.86) 64%,transparent 100%),
+    radial-gradient(ellipse 50% 58% at 52% 37%,rgba(3,1,2,.9) 16%,rgba(4,2,3,.48) 55%,transparent 100%);
+}
+.hx__case{position:absolute;inset:0;width:100%;height:100%;display:block;}
+.hx__case-clear{filter:grayscale(1) brightness(1.05) contrast(1.55);}
+.hx__case-white{filter:brightness(.49) sepia(.07);}
+.hx__case-hit{pointer-events:fill;}
+.hx__spill{mix-blend-mode:screen;}
+.hx__spill-white{opacity:.4;}
+.hx__spill-color{opacity:0;}
+.hx__screen{
+  position:absolute;overflow:hidden;pointer-events:auto;
+  inset:calc(100% * 198 / 1302) calc(100% * 202 / 1302) calc(100% * 426 / 1302) calc(100% * 199 / 1302);
+  clip-path:url(#heroCaseScreenClip);
+  mix-blend-mode:screen;
+}
+.hx__screen:not([data-terminal-ready]){
+  --crt-scanline:color-mix(in srgb,var(--crt-tint) 5%,transparent);
+  --crt-glow:color-mix(in srgb,var(--crt-tint) 14%,transparent);
+  background:repeating-linear-gradient(0deg,var(--crt-scanline) 0 1px,transparent 1px 4px),radial-gradient(ellipse at center,var(--crt-glow),transparent 75%);
+}
+.hx__screen::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse at 9% -9%,rgba(224,235,251,.16),transparent 51%),
+    linear-gradient(136deg,rgba(232,241,252,.075),rgba(232,241,252,.018) 21%,transparent 34%);
+  opacity:.65;
+}
+.hx__terminal{display:block;width:100%;height:100%;}
+.hx__wordmark{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  display:flex;align-items:center;justify-content:space-between;
+  width:80%;height:21.2%;pointer-events:none;
+}
+.hx__wordmark img{width:48%;height:100%;object-fit:fill;}
+.hx__screen[data-terminal-wordmark] .hx__wordmark{visibility:hidden;}
 
 /* about: a pinned screen; script.js wipes the light in (clip-path), slides
    the three title lines home and brings in the copy, then lets the dark
    rise back. 400vh, laid a screen over the held hero (margin-top:-100vh).
    --a is one design px of the about layout */
 .ab{position:relative;z-index:1;height:400vh;margin-top:-100vh;--a:var(--u);}
+.ab:not(.is-covered){pointer-events:none;}
 /* clear over the hero until the light has covered it (.is-covered, from
    script.js); dark after that, so the dark rising back is the page's own */
 .ab__sticky{position:sticky;top:0;height:100vh;overflow:hidden;overflow:clip;}
@@ -1934,6 +2005,11 @@ body.is-pmodal-open{overflow:hidden;}
 @keyframes about-copy-in{from{opacity:0;transform:translateY(24px);}to{opacity:1;transform:none;}}
 @media(prefers-reduced-motion:reduce){
   .ab.is-copy-visible :is(.ab__headline,.ab__body,.ab__btn){animation:none;}
+  .ab{margin-top:0;height:auto;min-height:100vh;}
+  .ab__sticky{position:relative;}
+}
+@media(prefers-reduced-motion:no-preference){
+  .hxab:has(.ab.is-covered) .hx__screen{display:none;}
 }
 
 @media(max-width:899px){
@@ -1949,9 +2025,15 @@ body.is-pmodal-open{overflow:hidden;}
   .mpanel{left:60px;top:8px;width:calc(100vw - 68px);height:calc(100vh - 16px);padding:10px 10px 24px;}
   .mpanel__body{padding:12px 14px 0;}
   .mpanel__link{font-size:clamp(44px, 15vw, 72px);letter-spacing:-.5px;}
-  .hx{min-height:0;}
-  .hx__title{left:68px;right:16px;top:64px;width:auto;font-size:clamp(40px, 11vw, 56px);letter-spacing:-1px;}
-  .hx__lead{left:68px;right:16px;top:auto;bottom:40px;width:auto;font-size:17px;line-height:1.25;}
+  .hx{
+    min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(8px,2vh,20px);padding:64px 16px clamp(20px,5vh,40px) 68px;
+    --hx-light-x:55%;
+    --hx-light-y:55%;
+  }
+  .hx__title{position:relative;inset:auto;width:auto;font-size:clamp(40px,11vw,56px);line-height:1;}
+  .hx__computer{position:relative;inset:auto;width:auto;min-height:0;display:grid;place-items:center;container-type:size;transform:none;}
+  .hx__device{width:min(100%,100cqh);}
+  .hx__lead{position:relative;inset:auto;width:auto;font-size:17px;line-height:1.25;}
   .ab{--a:calc((100vw - 84px) / 763);}
   .ab__title{left:68px;top:72px;}
   .ab__copy{left:68px;right:16px;top:auto;bottom:32px;width:auto;height:auto;gap:24px;}
@@ -1959,6 +2041,13 @@ body.is-pmodal-open{overflow:hidden;}
   .ab__headline{font-size:22px;letter-spacing:0;}
   .ab__body{width:auto;font-size:15px;letter-spacing:0;}
   .ab__btn{height:48px;padding:0 18px;font-size:20px;}
+}
+
+@media(max-width:899px) and (max-height:520px) and (orientation:landscape){
+  .hx{grid-template-columns:1fr 1fr;grid-template-rows:1fr auto;align-items:start;padding-top:56px;}
+  .hx__title{font-size:clamp(28px,5vw,44px);}
+  .hx__computer{grid-area:1 / 2 / 3 / 3;align-self:stretch;}
+  .hx__lead{grid-area:2 / 1;font-size:15px;}
 }
 
 /* ---------- LOADING SCREEN (home) ---------- */
@@ -2103,8 +2192,8 @@ body.is-pmodal-open{overflow:hidden;}
 /* the dark that rises over the landed cards along the About stage's broken
    edge (script.js draws the edge), fills the screen under the globe, and lets
    go of the Home page as the globe blows apart */
-.load-dark{position:fixed;inset:0;z-index:401;background:#101010;pointer-events:none;will-change:clip-path;transition:opacity .9s ease;}
-.load-dark.is-gone{opacity:0;}
+.load-dark{position:fixed;inset:0;z-index:401;background:#101010;will-change:clip-path;transition:opacity .9s ease;}
+.load-dark.is-gone{opacity:0;pointer-events:none;}
 
 /* the globe over the Home page once it's open: red ASCII, half a turn, then
    blown apart; outside the loader so the opening never cuts it */
