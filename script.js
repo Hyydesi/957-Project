@@ -1549,6 +1549,44 @@ if (cfField) {
   const R = getCol('right');
   const nRows = Math.max(L.words.length, R.words.length);
 
+  // Focus decode: the word that gains focus scrambles through the bird's glyph
+  // ramp and resolves left to right, like a terminal printing it. Its width is
+  // pinned to the final (focused-weight) text so the row never jitters.
+  const DECODE_GLYPHS = '.:-=+*#%@';
+  const DECODE_MS = 420;
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const cancelDecode = (w) => {
+    if (w._decodeRaf) cancelAnimationFrame(w._decodeRaf);
+    w._decodeRaf = 0;
+    if (w.dataset.text != null) w.textContent = w.dataset.text;
+    delete w.dataset.text;
+    w.style.width = '';
+  };
+  const decodeWord = (w) => {
+    cancelDecode(w);
+    if (reduceMotion.matches) return;
+    const text = w.textContent;
+    w.dataset.text = text;
+    w.style.width = `${w.getBoundingClientRect().width}px`;
+    const t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / DECODE_MS);
+      if (k >= 1) { cancelDecode(w); return; }
+      // characters lock in left to right; the rest flicker through the ramp
+      const locked = Math.floor(k * k * text.length * 1.15);
+      let out = '';
+      for (let j = 0; j < text.length; j++) {
+        const c = text[j];
+        out += j < locked || c === ' '
+          ? c
+          : DECODE_GLYPHS[(Math.random() * DECODE_GLYPHS.length) | 0];
+      }
+      w.textContent = out;
+      w._decodeRaf = requestAnimationFrame(step);
+    };
+    step(t0); // scramble on the very frame focus lands, not one frame later
+  };
+
   const waveX = (i, p, range) =>
     ((Math.sin(WAVE_NUM * i + WAVE_SPD * p * TAU - Math.PI / 2) + 1) / 2) * range;
 
@@ -1603,46 +1641,15 @@ if (cfField) {
   L.words.forEach((w, i) => { L.cur[i] = waveX(i, 0, ranges.l); w.style.transform = `translateX(${L.cur[i]}px)`; });
   R.words.forEach((w, i) => { R.cur[i] = -waveX(i, 0, ranges.r); w.style.transform = `translateX(${R.cur[i]}px)`; });
 
-  // ---- centre panel: the ASCII butterfly ------------------------------
-  // The stills that used to swap per focused row are gone; the slot now holds
-  // one looping clip. The wings only beat while the page is moving — harder the
-  // faster it goes — and hold still the moment it stops. The butterfly starts
-  // low in its (tall, invisible) slot and flies up through it as the section is
-  // scrolled, on top of the slot's own drift.
+  // ---- centre panel: the ASCII Lạc bird --------------------------------
+  // The slot holds one looping clip of the Đông Sơn Lạc bird. It no longer
+  // answers the scroll: fx-tracking.js draws it standing still in the middle of
+  // the screen (it only rides in with the section as that slides up), and the
+  // wings beat at the clip's own steady pace whether the page moves or not.
   const panelVideo = document.getElementById('cfPanelVideo');
-  const FLAP_MIN = 0.6;    // playback rate at the slowest scroll that still counts
-  const FLAP_MAX = 4;      // playback rate at full scroll speed
-  const STILL_BELOW = 0.02; // scroll speed (0–1) under which the wings stop
-  const FULL_SPEED = 45;   // px of scroll per frame that counts as flat out
-  const LAG_MAX = 45;      // px the scroll speed can throw it up or down the frame
-  const TILT_MAX = 10;     // degrees it banks into the direction of travel
-  let flapRate = 0;
-  let lastScrollY = window.scrollY;
-  let velocity = 0;        // smoothed px per frame, signed (down is positive)
 
-  // How far it can climb each way without a wingtip leaving the slot: half the
-  // slot, less half the butterfly, less the speed kick, less what a full bank
-  // swings a corner out by. The butterfly is now drawn as ASCII by
-  // fx-tracking.js in a square as wide as the slot allows (at most 56vh), and
-  // kept within 10% of that square's edge — so at most 0.4 of the square
-  // either side of its centre (its CORE_ASCII clipSize / keepMargin).
-  let riseRoom = 0;
-  // On desktop the butterfly is drawn over the whole pinned section, centred on
-  // the screen (it flies in to the middle as the section slides up), so its
-  // room is half the screen rather than half the slot; it climbs from the
-  // middle up into that room (see `rise` in tick).
-  const measureRise = () => {
-    if (!panelEl || !panelVideo) return;
-    const clip = Math.min(window.innerHeight * 0.56, panelEl.offsetWidth);
-    const room = window.innerWidth >= 720 ? window.innerHeight : panelEl.offsetHeight;
-    riseRoom = Math.max(0, room / 2 - clip * 0.4 - LAG_MAX - clip * 0.06 - 12);
-  };
-  measureRise();
-  window.addEventListener('resize', measureRise);
-
-  // The wings are held by dropping the rate to zero rather than pausing: a
-  // paused <video> is an unreliable thing to blend (see the reduced-motion
-  // branch below), a frozen playing one is not.
+  // Kept from the scroll-driven version: a <video> whose rate is set to zero
+  // reads more reliably than a paused one (see the reduced-motion branch below).
   const setFlap = (rate) => {
     try {
       panelVideo.playbackRate = rate;
@@ -1678,9 +1685,9 @@ if (cfField) {
   }
 
   if (panelVideo && !stillWanted) {
-    // start it frozen: the first scroll is what sets the wings going
-    setFlap(0);
-    // hold the 4MB download until the section is within a screen or two
+    // the wings beat at the clip's own pace from the start
+    setFlap(1);
+    // hold the download until the section is within a screen or two
     const io = new IntersectionObserver((entries) => {
       entries.forEach((e) => {
         if (e.isIntersecting) { startClip(); io.disconnect(); }
@@ -1711,49 +1718,24 @@ if (cfField) {
   const stageActive = () => stage && window.innerWidth >= 720;
 
   let scrollProgress = 0;
-  // the butterfly climbs the whole way through the wave, so the further you
-  // scroll the higher it goes, and comes to rest up top as the wave ends,
-  // holding there while Our Service slides over (31/10/2026)
-  const FLIGHT_VH = WAVE_VH;
-  // where it ends up: its middle this far down the screen — high and centred,
-  // over the top of the two word columns
-  const END_AT = 0.22;
-  // where it lands on desktop, as a share of its room below the middle (0 is
-  // dead centre, 1 as low as it can sit with the wings still on screen);
-  // lowered 30/10/2026 so it has further to climb, and again 31/10/2026 past
-  // its room, the tail of the wings dipping off the foot of the screen
-  const START_LOW = 1.25;
-  const FLIGHT_END = FLIGHT_VH / PIN_VH;
-  let flightProgress = 0;
-  // While the section slides in, the butterfly flies in ahead of it from below:
-  // it starts ENTER_DROP of a screen lower than its seat and closes the gap
-  // (fast, then easing in) by the time the section lands, so it reads as
-  // flying up into the middle of the screen. 1:1 with the scroll, both ways.
-  // The ASCII canvas covers the whole section, so it is never cut by the slot.
-  const ENTER_DROP = 0.5;
-  const easeOutQuad = (x) => 1 - (1 - x) * (1 - x);
+  // The Lạc bird has no flight of its own any more: it sits in the middle of the
+  // section and simply rides in with it as the section slides up (fx-tracking.js).
   const updateProgress = () => {
     if (stageActive()) {
       const r = stage.getBoundingClientRect();
       const vh = window.innerHeight;
       const total = Math.max(1, r.height - vh);
       const p = clamp01(-r.top / total);
-      flightProgress = clamp01(p / FLIGHT_END);
       scrollProgress = clamp01(p / P_EXIT);
       // exit: the field darkens under Our Service as it slides over, the
       // way Our Service does under Process
       const exit = easeInOutCubic(clamp01((p - P_EXIT) / (1 - P_EXIT)));
       corefieldEl.style.opacity = (1 - exit * 0.6).toFixed(3);
-      const slide = clamp01(1 - r.top / vh);
-      const enter = stillWanted ? 0 : (1 - easeOutQuad(slide)) * ENTER_DROP * vh;
-      if (panelVideo) panelVideo.style.setProperty('--cf-enter', `${enter.toFixed(1)}px`);
     } else {
       corefieldEl.style.opacity = '1';
-      if (panelVideo) panelVideo.style.setProperty('--cf-enter', '0px');
       const rect = corefieldEl.getBoundingClientRect();
       const vh = window.innerHeight;
       scrollProgress = clamp01((vh - rect.top) / (vh + rect.height));
-      flightProgress = scrollProgress;
     }
   };
   window.addEventListener('scroll', updateProgress, { passive: true });
@@ -1762,49 +1744,10 @@ if (cfField) {
 
   // ---- per-frame update (nudot's _ipWave.update) ------------------------
   let smoothP = 0;
-  let smoothFlight = 0;
   let lastFocused = -1;
-  let lastRise = null;
   const tick = () => {
     smoothP += (scrollProgress - smoothP) * SMOOTH;
     const p = smoothP;
-
-    // The butterfly answers the scroll speed itself, read straight off the
-    // window each frame (Lenis glides scrollY, so the reading is already
-    // smooth). While the page moves the wings beat — harder the faster the
-    // wheel — it is flung up the frame (down when scrolling back) and banks;
-    // when the page stops the wings freeze and it settles back to its line.
-    // That line runs from low in the slot up to high as the section is passed,
-    // so scrolling on reads as the butterfly flapping its way up.
-    if (panelVideo && !stillWanted) {
-      const y = window.scrollY;
-      const raw = y - lastScrollY;
-      lastScrollY = y;
-      // quick to pick up a flick or a change of direction, slower to let go
-      const picking = Math.abs(raw) > Math.abs(velocity) || Math.sign(raw) === -Math.sign(velocity);
-      velocity += (raw - velocity) * (picking ? 0.35 : 0.08);
-      const speed = Math.min(1, Math.abs(velocity) / FULL_SPEED);
-      const dir = Math.sign(velocity);
-      const eased = 1 - (1 - speed) * (1 - speed);
-
-      const target = speed < STILL_BELOW ? 0 : FLAP_MIN + (FLAP_MAX - FLAP_MIN) * eased;
-      flapRate += (target - flapRate) * 0.15;
-      // snap the last of the ease-out to a dead stop rather than crawl
-      const rate = flapRate < FLAP_MIN * 0.5 && target === 0 ? 0 : Math.max(flapRate, FLAP_MIN * 0.5);
-      if (rate === 0 ? panelVideo.playbackRate !== 0 : Math.abs(panelVideo.playbackRate - rate) > 0.02) setFlap(rate);
-
-      smoothFlight += (flightProgress - smoothFlight) * SMOOTH;
-      // desktop: lands below the middle of the screen (START_LOW of its room
-      // under it) and climbs up through the middle to END_AT of the screen as
-      // the wave runs; phones: low in the slot up to high, as before
-      const top = -window.innerHeight * (0.5 - END_AT);
-      const rise = (stageActive()
-        ? riseRoom * START_LOW + (top - riseRoom * START_LOW) * smoothFlight
-        : riseRoom * (1 - 2 * smoothFlight)).toFixed(1);
-      if (rise !== lastRise) { panelVideo.style.setProperty('--cf-rise', `${rise}px`); lastRise = rise; }
-      panelVideo.style.setProperty('--cf-lag', `${(-dir * eased * LAG_MAX).toFixed(1)}px`);
-      panelVideo.style.setProperty('--cf-tilt', `${(dir * eased * TILT_MAX).toFixed(2)}deg`);
-    }
 
     // whole field slides up through the section (nudot: y = H · (0.5 − p))
     if (stageActive()) {
@@ -1838,8 +1781,14 @@ if (cfField) {
 
     const focused = Math.max(0, Math.min(nRows - 1, Math.round(p * (nRows - 1))));
     if (focused !== lastFocused) {
-      L.words.forEach((w, i) => w.classList.toggle('focused', i === focused));
-      R.words.forEach((w, i) => w.classList.toggle('focused', i === focused));
+      const setFocus = (w, i) => {
+        const on = i === focused;
+        w.classList.toggle('focused', on);
+        if (on) decodeWord(w);
+        else if (w.dataset.text) cancelDecode(w);
+      };
+      L.words.forEach(setFocus);
+      R.words.forEach(setFocus);
       lastFocused = focused;
     }
     requestAnimationFrame(tick);

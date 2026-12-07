@@ -434,14 +434,47 @@ button{font:inherit;background:none;border:none;color:inherit;cursor:pointer;}
   cursor:default;user-select:none;
 }
 .cf__word.focused{color:#fff;font-weight:500;}
-/* The active pair gets the same red selection frame as the Core reference.
-   A pseudo-element keeps the frame out of layout, so the flowing word rows do
-   not jump when focus moves from one keyword to the next. */
+/* The active pair reads as a terminal prompt: a white ">" caret before the
+   word and a blinking "_" cursor after it. Both are absolutely placed so the
+   flowing word rows never jump when focus moves; script.js decodes the word
+   through ASCII glyphs as it gains focus. */
+.cf__word{white-space:nowrap;}
+/* Both marks are drawn, not typed, to DM Sans 500's own metrics (measured at
+   line-height 1): cap top .128em, cap height .70em, baseline .828em, stems
+   .087–.106em. The caret spans the cap height exactly; the cursor sits on the
+   baseline at the horizontal-stem weight. Everything is in em of the word, so
+   it tracks the clamp() size and the 26px phone size alike. */
+.cf__word.focused::before,
 .cf__word.focused::after{
-  content:"";position:absolute;pointer-events:none;
-  inset:-.28em -.32em;
-  border:2px solid #f10a0a;
-  opacity:1;
+  content:"";position:absolute;pointer-events:none;background:#fff;
+}
+.cf__word.focused::before{
+  right:100%;margin-right:.3em;
+  top:.128em;width:.38em;height:.7em;
+  /* chevron, 9-unit (.09em) stroke: diagonals read heavier than DM Sans stems, horizontal cuts, sharp miter at the tip */
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 38 70'%3E%3Cpath d='M0 0h13.3L38 35 13.3 70H0l24.7-35z'/%3E%3C/svg%3E") center/100% 100% no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 38 70'%3E%3Cpath d='M0 0h13.3L38 35 13.3 70H0l24.7-35z'/%3E%3C/svg%3E") center/100% 100% no-repeat;
+  animation:cfCaretIn .28s cubic-bezier(.2,.7,.2,1) both;
+}
+.cf__word.focused::after{
+  left:100%;margin-left:.16em;
+  top:calc(.828em - .087em);width:.5em;height:.087em;
+  animation:cfCursorBlink 1.06s steps(1) .3s infinite;
+}
+@keyframes cfCaretIn{from{opacity:0;transform:translateX(-.35em);}to{opacity:1;transform:none;}}
+/* right column mirrors it: the caret sits after the word pointing back at it,
+   the cursor before it, so each column's marks face the bird */
+.cf__col--right .cf__word.focused::before{
+  right:auto;left:100%;margin-right:0;margin-left:.3em;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 38 70'%3E%3Cpath d='M38 0H24.7L0 35l24.7 35H38L13.3 35z'/%3E%3C/svg%3E") center/100% 100% no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 38 70'%3E%3Cpath d='M38 0H24.7L0 35l24.7 35H38L13.3 35z'/%3E%3C/svg%3E") center/100% 100% no-repeat;
+  animation-name:cfCaretInR;
+}
+.cf__col--right .cf__word.focused::after{left:auto;right:100%;margin-left:0;margin-right:.16em;}
+@keyframes cfCaretInR{from{opacity:0;transform:translateX(.35em);}to{opacity:1;transform:none;}}
+@keyframes cfCursorBlink{0%{opacity:1;}50%{opacity:0;}}
+@media (prefers-reduced-motion:reduce){
+  .cf__word.focused::before,.cf__word.focused::after{animation:none;}
 }
 
 .cf__center{display:flex;flex-direction:column;align-items:center;gap:28px;}
