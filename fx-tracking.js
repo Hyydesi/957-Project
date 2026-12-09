@@ -55,7 +55,7 @@ const CORE_ASCII = {
   ink: '#ffffff', inkText: '#111111',  // white frames and tags (05/12/2026; was red #d80000)
   // telemetry callout (05/12/2026): one label at a time, pinned to a part of
   // the bird (wing tip, head, tail) by a bent leader, with live readings off
-  // the clip; it hops part to part. A caption sits under the bird.
+  // the clip; it hops part to part.
   calloutHold: 3.2,        // s on each part
   calloutFade: 0.3,        // s to fade out and in on a hop
   calloutSize: 9,          // px, the label's type
@@ -70,7 +70,6 @@ const CORE_ASCII = {
   calloutRise: 22,         // px up (wing, head) or down (tail) it rests
   calloutShelf: 18,        // px of level line that rides with the label
   realSpan: 1.6,           // m, the full wingspan the readout scales to
-  caption: ['LẠC BIRD · ĐÔNG SƠN · c. 500 BCE', 'GLYPH FIELD'],
   // downwash (05/12/2026): while the wings beat down they shed characters from
   // the upper wing; each drifts down and back (the bird faces right), slows,
   // and burns down * → + → : → . on the character grid until it is gone
@@ -204,9 +203,6 @@ class TrackingFX {
     if (!r.width || !r.height || !slotW) return;
     const o = this.o;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.w = r.width; this.h = r.height;
-    this.canvas.width = Math.round(r.width * this.dpr);
-    this.canvas.height = Math.round(r.height * this.dpr);
     // the bird's wingspan a third of the screen (most of it on phones), never
     // into the word columns, never taller than maxTall of the screen
     const phone = window.innerWidth < 720;
@@ -222,7 +218,15 @@ class TrackingFX {
     this.cells = null;
     this.trailA = new Float32Array(this.cols * this.rows);
     this.boxes = []; this.focus = null;
-    this.paintDrum(phone ? this.clipPx * o.drumPhone : r.height * o.drumDesk);
+    const targetRadius = phone ? this.clipPx * o.drumPhone : r.height * o.drumDesk;
+    // Extend both ends equally so the drum and bird keep their original centre.
+    const bleed = phone ? 0 : Math.max(0, Math.ceil(targetRadius + o.drumCell - r.height / 2));
+    this.w = r.width;
+    this.h = r.height + bleed * 2;
+    this.canvas.style.setProperty('--cf-canvas-bleed', `${bleed}px`);
+    this.canvas.width = Math.round(this.w * this.dpr);
+    this.canvas.height = Math.round(this.h * this.dpr);
+    this.paintDrum(targetRadius);
   }
 
   // the drum face, in the bird's own ASCII so the two read as one picture.
@@ -344,8 +348,7 @@ class TrackingFX {
     const rIn = ring.r0 * R, rOut = ring.r1 * R;
     // the cells of the whole face's grid that fall in this band's square
     const lo = Math.max(0, Math.floor((R - rOut) / dc)), hi = Math.min(Math.ceil(R * 2 / dc), Math.ceil((R + rOut) / dc));
-    // cells that land off the canvas are left out (the face is now bigger than
-    // the section is tall); the band is re-stamped if the seat moves
+    // Skip cells outside the canvas and re-stamp if the seat moves.
     const seat = this.drumSeat || { x: this.w / 2, y: this.h / 2 }, pad = dc * 3;
     let culled = false;
     const xMin = -seat.x - pad, xMax = this.w - seat.x + pad, yMin = -seat.y - pad, yMax = this.h - seat.y + pad;
@@ -605,7 +608,7 @@ class TrackingFX {
       ctx.restore();
       this.drawFrames(rects);
     }
-    this.drawCallout(xf, seatX, seatY, vw, dt);
+    this.drawCallout(xf, seatY, vw, dt);
   }
 
   // ---------- downwash ----------
@@ -674,7 +677,7 @@ class TrackingFX {
     return [`TAIL θ ${fmt(th, 1, 6)}°`, `ALT ${fmt(120 - (this.lift / cp) * 400, 1, 5)} m`];
   }
 
-  drawCallout(xf, seatX, seatY, vw, dt) {
+  drawCallout(xf, seatY, vw, dt) {
     const o = this.o, ctx = this.ctx;
     // the beat clock
     if (!this.goingDown && this.topV > 0.05) {
@@ -774,14 +777,6 @@ class TrackingFX {
       ctx.globalAlpha = 0.5 * fade * g; ctx.fillText(l2, tx, ty + lh / 2);
     }
 
-    // the caption under the bird, with a running clock
-    const cy = seatY + this.clipPx * o.birdTall / 2 + 22;
-    const ms = Math.floor(this.t * 100), clock = `${String(Math.floor(ms / 6000) % 60).padStart(2, '0')}:${String(Math.floor(ms / 100) % 60).padStart(2, '0')}.${String(ms % 100).padStart(2, '0')}`;
-    ctx.textAlign = 'center';
-    ctx.globalAlpha = 0.6; ctx.fillStyle = o.ink;
-    ctx.fillText(o.caption[0], seatX, cy);
-    ctx.globalAlpha = 0.35;
-    ctx.fillText(`${o.caption[1]}  ${clock}`, seatX, cy + lh);
     ctx.globalAlpha = 1;
   }
 
