@@ -8,10 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Roboto:wght@400;500;600;700&family=Roboto+Mono:wght@400;500;600&family=DM+Sans:wght@400;500;700&family=Chakra+Petch:wght@600&family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=278">
-<link rel="preload" as="image" href="assets/home/hero-imac-white.png?v=2" fetchpriority="high">
-<link rel="preload" as="image" href="assets/home/hero-imac-clear-registered.png">
-<link rel="preload" as="image" href="assets/home/hero-tiger.png">
+<link rel="stylesheet" href="styles.css?v=283">
+<link rel="preload" as="image" href="assets/covers/klever.jpg" fetchpriority="high">
 <link rel="stylesheet" href="klever.css?v=30">
 <link rel="stylesheet" href="echo.css?v=17">
 <script src="page-transition.js?v=2"></script>
@@ -23,45 +21,16 @@
 </head>
 <body class="home">
 
-<!-- LOADING (Figma 1502:372 → 1502:397 → 1503:489): the red sheet lifting
-     off and shrinking into the first card, a carousel of the four cards turning to
-     957, the name running behind it, then the 957 mark opening onto the Home
-     page, where an ASCII globe turns and blows apart -->
+<!-- LOADING (Figma 1643:409 → 1643:568): seven thin bars in the middle fill
+     up one by one, red, as the count runs to 100; then they burst open into
+     the hero's column of projects and the dark lifts off the page beneath
+     (script.js, the loading screen) -->
 <div class="load" id="load" role="status" aria-label="Loading">
-  <div class="load__marquee" aria-hidden="true">
-    <div class="load__marquee-track">
-      <span>NINEFIVE SEVEN</span><span>NINEFIVE SEVEN</span><span>NINEFIVE SEVEN</span><span>NINEFIVE SEVEN</span>
-      <span>NINEFIVE SEVEN</span><span>NINEFIVE SEVEN</span><span>NINEFIVE SEVEN</span><span>NINEFIVE SEVEN</span>
-    </div>
+  <div class="load__bars" id="loadBars" aria-hidden="true">
+    <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
   </div>
-
-  <div class="load__stage" aria-hidden="true">
-    <div class="load__ring" id="loadRing">
-        <img class="load__face" src="assets/load/card-9.svg" alt="">
-        <img class="load__face" src="assets/load/card-5.svg" alt="">
-        <img class="load__face" src="assets/load/card-957.svg" alt="">
-        <img class="load__face" src="assets/load/card-7.svg" alt="">
-    </div>
-  </div>
-
-
-  <!-- frame 1's red sheet: it lifts off the screen, tilts and shrinks into card 9 -->
-  <div class="load__flood" id="loadFlood" aria-hidden="true"><img src="assets/load/card-9.svg" alt=""></div>
-
-  <p class="load__name load__name--l" aria-hidden="true">NINEFIVE SEVEN</p>
-  <p class="load__name load__name--r" aria-hidden="true">Design Studio</p>
-
   <p class="load__count" id="loadCount">00</p>
-
-  <div class="load__tagline" aria-hidden="true">
-    <span>ALIGN</span><span>DRIVE</span><span>VISION</span>
-  </div>
 </div>
-
-<!-- the way out: the 957 mark opens into the Home page, then an ASCII globe
-     turns half a turn over it and blows apart (drawn by script.js); it sits
-     outside the loader so the opening never cuts it -->
-<canvas class="load-globe" id="loadGlobe" aria-hidden="true"></canvas>
 
 <!-- RAIL (Figma 1557:3976): the red bar down the left edge — its darker head
      grows with the page as you scroll, and the button at its foot opens the
@@ -79,9 +48,10 @@
      white (Figma 1574:4469) -->
 <nav class="hnav" id="nav" data-theme="dark" aria-label="Primary">
   <div class="hnav__links">
-    <a href="works.html" data-cms="nav.work" data-cms-label="Mục 1" data-cms-group="Nav">Work</a>
-    <a href="#about" data-cms="nav.studio" data-cms-label="Mục 2" data-cms-group="Nav">Studio</a>
-    <a href="#contact" data-cms="nav.pricing" data-cms-label="Mục 3" data-cms-group="Nav">Pricing</a>
+    <a href="#about" data-cms="nav.about" data-cms-label="Mục 1" data-cms-group="Nav">About</a>
+    <a href="#services" data-cms="nav.service" data-cms-label="Mục 2" data-cms-group="Nav">Service</a>
+    <a href="#process" data-cms="nav.process" data-cms-label="Mục 3" data-cms-group="Nav">Process</a>
+    <a href="#contact" data-contact-open data-cms="nav.contact" data-cms-label="Mục 4" data-cms-group="Nav">Contact us</a>
   </div>
   <button type="button" class="hnav__cta" data-contact-open data-cms="nav.cta" data-cms-label="Nút" data-cms-group="Nav">Book a call</button>
 </nav>
@@ -110,127 +80,45 @@
 
   <!-- HERO + ABOUT: the hero holds still (sticky) while About comes over it -->
   <div class="hxab">
-  <!-- HERO (Figma 1631:251) -->
+  <!-- HERO (Figma 1643:279): the projects run down a column on the right, the
+       one in the middle framed in white and laid large, dark, behind the
+       whole hero; its name leads the list at the right edge. script.js (the
+       hero reel) builds the slides from PROJECTS and steps them on -->
   <section class="hx" id="hero" data-theme="dark">
-    <canvas class="hx__ascii" aria-hidden="true"></canvas>
-    <div class="hx__light" aria-hidden="true"></div>
+    <div class="hx__bg" aria-hidden="true"><img alt=""><img alt=""></div>
     <h1 class="hx__title" data-cms="hero.title" data-cms-label="Tiêu đề" data-cms-group="Hero">Designing ideas into scalable digital experiences</h1>
-    <div class="hx__computer" aria-hidden="true">
-      <div class="hx__device">
-        <svg class="hx__case" viewBox="0 0 1302 1302">
-          <defs>
-            <image id="heroCaseWhitePhoto" href="assets/home/hero-imac-white.png?v=2" width="1302" height="1208"/>
-            <path id="heroCaseSilhouette" d="M651 74C827 72 1045 82 1133 101C1171 109 1185 132 1194 175C1211 267 1222 521 1223 768C1224 950 1220 1082 1199 1117C1179 1153 1144 1153 1020 1153H292C167 1153 130 1150 110 1131C80 1099 76 1001 76 769C76 520 90 283 107 181C115 129 130 108 166 103C266 83 472 72 651 74Z"/>
-            <path id="heroCaseGlass" d="M236 206C430 199 820 197 1065 205C1084 205 1092 212 1092 231C1093 429 1097 657 1098 851Q1099 873 1076 873H225Q201 873 201 850C201 656 205 433 210 239Q210 207 236 206Z"/>
-            <clipPath id="heroCaseScreenClip" clipPathUnits="objectBoundingBox">
-              <!-- Map the glass from the device viewBox into the 901 × 678 CRT box. -->
-              <use href="#heroCaseGlass" transform="scale(.001109878 .001474926) translate(-199 -198)"/>
-            </clipPath>
-            <clipPath id="heroCaseOutline">
-              <use href="#heroCaseSilhouette"/>
-            </clipPath>
-            <g id="heroCaseBezel">
-              <rect width="1302" height="1302" fill="white"/>
-              <use href="#heroCaseGlass" fill="black"/>
-            </g>
-            <path id="heroCaseOpening" class="hx__case-opening" shape-rendering="crispEdges"/>
-            <mask id="heroCaseFinish" maskUnits="userSpaceOnUse" x="0" y="0" width="1302" height="1302">
-              <use href="#heroCaseBezel"/>
-              <use href="#heroCaseOpening" fill="black"/>
-            </mask>
-            <mask id="heroCaseSpillMask" maskUnits="userSpaceOnUse" x="0" y="0" width="1302" height="1302">
-              <use href="#heroCaseBezel"/>
-            </mask>
-            <linearGradient id="heroCaseLighting" x1="14%" y1="5%" x2="92%" y2="96%">
-              <stop stop-color="#fff" stop-opacity=".29"/>
-              <stop offset=".38" stop-color="#fff" stop-opacity=".06"/>
-              <stop offset=".56" stop-color="#202227" stop-opacity="0"/>
-              <stop offset="1" stop-color="#202227" stop-opacity=".27"/>
-            </linearGradient>
-            <linearGradient id="heroCaseRim" x1="12%" y1="10%" x2="86%" y2="83%">
-              <stop stop-color="#fff" stop-opacity=".85"/>
-              <stop offset=".43" stop-color="#fff" stop-opacity=".25"/>
-              <stop offset=".62" stop-color="#17191d" stop-opacity=".15"/>
-              <stop offset="1" stop-color="#17191d" stop-opacity=".66"/>
-            </linearGradient>
-            <filter id="heroCaseSoftEdge" x="-15%" y="-15%" width="130%" height="130%">
-              <feGaussianBlur stdDeviation="8"/>
-            </filter>
-            <mask id="heroCaseFixedDetails" maskUnits="userSpaceOnUse" x="0" y="0" width="1302" height="1208">
-              <!-- Keep the exposed glass and front hardware registered to the white photo. -->
-              <g fill="white" filter="url(#heroCaseSoftEdge)">
-                <use href="#heroCaseGlass" stroke="white" stroke-width="15"/>
-                <ellipse cx="651" cy="115" rx="16" ry="18"/>
-                <ellipse cx="223" cy="1058" rx="95" ry="80"/>
-                <ellipse cx="1073" cy="1058" rx="96" ry="80"/>
-                <rect x="318" y="1032" width="97" height="69" rx="20"/>
-                <rect x="414" y="980" width="466" height="58" rx="29"/>
-                <circle cx="928" cy="1058" r="28"/>
-                <rect x="600" y="900" width="97" height="44" rx="9"/>
-              </g>
-            </mask>
-            <filter id="heroCaseSoftSpill" filterUnits="userSpaceOnUse" x="70" y="55" width="1160" height="960">
-              <feGaussianBlur stdDeviation="26"/>
-            </filter>
-            <linearGradient id="heroCaseSpillWhite" x1="0" y1="0" x2="0" y2="1">
-              <stop stop-color="#dceaff" stop-opacity=".38"/>
-              <stop offset=".52" stop-color="#e1edfc" stop-opacity=".67"/>
-              <stop offset="1" stop-color="#f4f8ff"/>
-            </linearGradient>
-            <radialGradient id="heroCaseLamp" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="235" fx="-25" fy="-30">
-              <stop stop-color="white" stop-opacity=".22"/>
-              <stop offset=".52" stop-color="white" stop-opacity=".10"/>
-              <stop offset="1" stop-color="white" stop-opacity="0"/>
-            </radialGradient>
-            <linearGradient id="heroCaseSpillColor">
-              <stop stop-color="var(--crt-reveal-background)"/>
-              <stop offset=".22" stop-color="var(--crt-reveal-background)"/>
-              <stop offset=".54" stop-color="var(--crt-reveal-artwork)"/>
-              <stop offset=".72" stop-color="var(--crt-reveal-artwork)"/>
-              <stop offset="1" stop-color="var(--crt-reveal-background)"/>
-            </linearGradient>
-            <linearGradient id="heroCaseSpillFalloff" gradientUnits="userSpaceOnUse" x1="0" y1="205" x2="0" y2="873">
-              <stop stop-color="white" stop-opacity=".76"/>
-              <stop offset=".48" stop-color="white" stop-opacity=".46"/>
-              <stop offset="1" stop-color="white"/>
-            </linearGradient>
-            <mask id="heroCaseSpillFalloffMask" maskUnits="userSpaceOnUse" x="0" y="0" width="1302" height="1302">
-              <rect width="1302" height="1302" fill="url(#heroCaseSpillFalloff)"/>
-            </mask>
-          </defs>
-          <g clip-path="url(#heroCaseOutline)">
-            <image class="hx__case-clear" href="assets/home/hero-imac-clear-registered.png" width="1302" height="1208"/>
-            <use class="hx__case-white" href="#heroCaseWhitePhoto" mask="url(#heroCaseFixedDetails)"/>
-            <g class="hx__case-white" mask="url(#heroCaseFinish)">
-              <use href="#heroCaseWhitePhoto"/>
-              <rect width="1302" height="1208" fill="url(#heroCaseLighting)"/>
-              <g fill="none" filter="url(#heroCaseSoftEdge)">
-                <use href="#heroCaseSilhouette" stroke="url(#heroCaseRim)" stroke-width="30"/>
-                <use href="#heroCaseGlass" stroke="#17191d" stroke-opacity=".46" stroke-width="20"/>
-              </g>
-            </g>
-            <g class="hx__spill" mask="url(#heroCaseSpillMask)" fill="none">
-              <use href="#heroCaseOpening" fill="url(#heroCaseLamp)"/>
-              <g class="hx__spill-white">
-                <use href="#heroCaseGlass" stroke="url(#heroCaseSpillWhite)" stroke-width="116" filter="url(#heroCaseSoftSpill)"/>
-              </g>
-              <g class="hx__spill-color" mask="url(#heroCaseSpillFalloffMask)">
-                <use href="#heroCaseGlass" stroke="url(#heroCaseSpillColor)" stroke-width="128" filter="url(#heroCaseSoftSpill)"/>
-              </g>
-            </g>
-            <rect class="hx__case-hit" width="1302" height="1302" fill="transparent"/>
-          </g>
-        </svg>
-        <div class="hx__screen" id="heroTerminal">
-          <canvas class="hx__terminal"></canvas>
-          <div class="hx__wordmark">
-            <img src="assets/hero/wordmark-ninefive.svg" alt="" width="884" height="264">
-            <img src="assets/hero/wordmark-seven.svg" alt="" width="884" height="263">
-          </div>
-        </div>
+    <p class="hx__lead" data-cms="hero.lead" data-cms-label="Mô tả" data-cms-group="Hero">We are a design agency helping teams design, build, and scale digital products that actually work and drive real impact.</p>
+    <div class="hx__lists">
+      <div class="hx__list">
+        <p class="hx__list-label">Media</p>
+        <ul>
+          <li><a href="#" data-cms="hero.media1" data-cms-label="Media 1" data-cms-group="Hero">X</a></li>
+          <li><a href="#" data-cms="hero.media2" data-cms-label="Media 2" data-cms-group="Hero">Behance</a></li>
+          <li><a href="#" data-cms="hero.media3" data-cms-label="Media 3" data-cms-group="Hero">Instagram</a></li>
+          <li><a href="#" data-cms="hero.media4" data-cms-label="Media 4" data-cms-group="Hero">Telegram</a></li>
+          <li><a href="#" data-cms="hero.media5" data-cms-label="Media 5" data-cms-group="Hero">LinkedIn</a></li>
+        </ul>
+      </div>
+      <div class="hx__list">
+        <p class="hx__list-label">Service</p>
+        <ul>
+          <li data-cms="hero.service1" data-cms-label="Dịch vụ 1" data-cms-group="Hero">Product design</li>
+          <li data-cms="hero.service2" data-cms-label="Dịch vụ 2" data-cms-group="Hero">Branding</li>
+          <li data-cms="hero.service3" data-cms-label="Dịch vụ 3" data-cms-group="Hero">Web design</li>
+          <li data-cms="hero.service4" data-cms-label="Dịch vụ 4" data-cms-group="Hero">Mobile app</li>
+          <li data-cms="hero.service5" data-cms-label="Dịch vụ 5" data-cms-group="Hero">Motion</li>
+        </ul>
       </div>
     </div>
-    <p class="hx__lead" data-cms="hero.lead" data-cms-label="Mô tả" data-cms-group="Hero">We are a design agency helping teams design, build, and scale digital products that actually work and drive real impact.</p>
+    <div class="hx__reel" id="heroReel" aria-label="Selected projects">
+      <div class="hx__track"></div>
+    </div>
+    <p class="hx__year" id="heroYear" aria-hidden="true"></p>
+    <div class="hx__names-col"><ol class="hx__names" id="heroNames"></ol></div>
+    <a class="hx__scroll" href="#about">
+      <span class="hx__scroll-text">Scroll to Explore</span>
+      <span class="hx__scroll-arrow" aria-hidden="true"><svg viewBox="0 0 24 56" fill="none"><path d="M12 0v52M3 43l9 9 9-9" stroke="currentColor" stroke-width="2"/></svg></span>
+    </a>
   </section>
 
   <!-- ABOUT (Figma 1574:4128 → 1574:4366 → 1574:4420): one pinned screen,
@@ -950,9 +838,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
 <script src="projects.js?v=27"></script>
-<script src="script.js?v=136"></script>
-<script type="module" src="hero-terminal.js?v=27"></script>
-<script type="module" src="hero-case.js?v=6"></script>
+<script src="script.js?v=140"></script>
 <script src="fx-tracking.js?v=45"></script>
 <script src="footer-heat.js?v=4"></script>
 <script src="footer-digits.js?v=3"></script>

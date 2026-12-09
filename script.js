@@ -1495,7 +1495,7 @@ const wordField = (field, stage) => {
   if (stage && matchMedia('(hover: hover)').matches) {
     const PAD = 10;
     const shields = () => [
-      ...document.querySelectorAll('.nav__logo, .nav__links, .nav__actions, .nav__menu, .hnav, .rail'),
+      ...document.querySelectorAll('.nav__logo, .nav__links, .nav__actions, .nav__menu, .hnav__links, .hnav__cta, .rail'),
     ];
     const shielded = (x, y) => shields().some((el) => {
       const r = el.getBoundingClientRect();
@@ -2358,123 +2358,296 @@ if (lazyVideos.length) {
 }
 
 
-// ---------- Loading screen (home): red sheet → card carousel → 957 window → ASCII globe ----------
-// Figma 1502:372 → 1502:397 → 1503:489. The name parts to the edges as the
-// red comes up and runs up to the top; the name at 96px runs behind from the
-// start, out of focus until the sheet lands; the red sheet turns a quarter clockwise as it shrinks into the
-// centre, landing as the upright card 9; its neighbours slide out from behind it to
-// either side, and only then does the drum of the four cards (9 · 5 · 957 · 7)
-// start turning, upright: three turns (and on, if the page still needs it),
-// then it brakes onto 957 just as the count reaches 100. On the way out it
-// zooms into the 957 mark, which becomes a window onto the Home page; a grey ASCII globe comes up
-// over it, turns half a turn and blows apart, and only then does the page come
-// in: its title building out of pixel blocks, the rest of its type scrambling
-// in. The count rides the turn and waits at HOLD for the hero assets and CRT;
-// MAX_MS stops a stalled asset from
-// keeping anyone out.
+// ---------- Hero reel (home, Figma 1643:279) ----------
+// The projects run down a column on the right: seven slides, the middle one
+// clear and framed in white, the others dimmed. Every few seconds the column
+// steps up one (the frame stays in the middle, the next project slides into
+// it), the large dark copy of it behind the hero crossfades, and the list of
+// names at the right edge turns with it. A click on the framed one opens its
+// quick view; on another one, or on a name, steps the column to it. The
+// loader below flies its bars onto these slides, so it starts the reel when
+// it lets go; with no loader it starts straight away.
+const heroReel = (() => {
+  const reel = document.getElementById('heroReel');
+  const hero = document.getElementById('hero');
+  if (!reel || !hero || typeof PROJECTS === 'undefined' || !PROJECTS.length) return null;
+  const track = reel.querySelector('.hx__track');
+  const bg = Array.from(hero.querySelectorAll('.hx__bg img'));
+  const yearEl = document.getElementById('heroYear');
+  const namesEl = document.getElementById('heroNames');
+  const N = PROJECTS.length;
+  const SPAN = 3;           // slides either side of the middle one
+  const STEP_MS = 950;      // matches .hx__track.is-moving
+  const DWELL_MS = 3400;    // how long each project holds the frame
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const mod = (v) => ((v % N) + N) % N;
+  const cover = (p) => p.cover || p.image;
+  let active = 0;
+  let busy = false;
+  let timer = 0;
+  let running = false;
+  let hovering = false;
+  let front = 0;
+
+  const go = (dir) => {
+    if (busy || !dir) return;
+    busy = true;
+    clearTimeout(timer);
+    const a = slides[0].getBoundingClientRect();
+    const b = slides[1].getBoundingClientRect();
+    const across = getComputedStyle(track).flexDirection === 'row';
+    const pitch = across ? b.left - a.left : b.top - a.top;
+    track.classList.add('is-moving');
+    track.style.setProperty('--shift', `${(-dir * pitch).toFixed(2)}px`);
+    slides[SPAN].classList.remove('is-active');
+    slides[SPAN + dir].classList.add('is-active');
+    active = mod(active + dir);
+    nameCol.move(dir);
+    label();
+    let settled = false;
+    const settle = () => {
+      if (settled) return;
+      settled = true;
+      // put the column back under the frame with the next projects loaded,
+      // all at once, so nothing is seen to move
+      track.classList.add('is-reset');
+      track.classList.remove('is-moving');
+      track.style.setProperty('--shift', '0px');
+      paint();
+      void track.offsetWidth;
+      track.classList.remove('is-reset');
+      busy = false;
+      schedule();
+    };
+    track.addEventListener('transitionend', function end(e) {
+      if (e.target !== track) return;
+      track.removeEventListener('transitionend', end);
+      settle();
+    });
+    setTimeout(settle, STEP_MS + 200);
+  };
+
+  const slides = Array.from({ length: SPAN * 2 + 1 }, (_, k) => {
+    const slide = document.createElement('button');
+    slide.type = 'button';
+    slide.className = 'hx__slide';
+    const img = document.createElement('img');
+    img.alt = '';
+    img.decoding = 'async';
+    slide.appendChild(img);
+    slide.addEventListener('click', () => {
+      const off = k - SPAN;
+      if (off === 0) {
+        if (typeof window.openProjectModal === 'function') window.openProjectModal(active);
+      } else go(off);
+    });
+    track.appendChild(slide);
+    return slide;
+  });
+
+  // the names down the right edge, as The Core's word columns run: the
+  // projects over and over, each row pushed out along a wave, the column
+  // sliding a row on with every step so it never runs out. The row level
+  // with the frame is the project shown, white, behind a caret, decoding
+  // in as it lands (as .cf__word.focused does)
+  const nameCol = (() => {
+    const rowsAbove = Math.ceil(16 / N) * N + 2 * N; // whole runs of the projects above the middle, two spare to wrap on
+    const rows = rowsAbove * 2 + 3 * N;              // …and as many below
+    const DECODE_GLYPHS = '.:-=+*#%@';
+    const items = Array.from({ length: rows }, (_, r) => {
+      const i = r % N;
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = PROJECTS[i].name;
+      btn.dataset.name = PROJECTS[i].name;
+      btn.tabIndex = -1;
+      btn.addEventListener('click', () => {
+        let off = mod(i - active);
+        if (off > N / 2) off -= N;
+        go(Math.max(-SPAN, Math.min(SPAN, off)));
+      });
+      li.appendChild(btn);
+      namesEl.appendChild(li);
+      return { li, btn, i };
+    });
+    let cur = 0;        // rows travelled, wrapped back by N now and then
+    let target = 0;
+    let drift = 0;      // the same, never wrapped, for the wave's phase
+    let focus = -1;
+    let raf = 0;
+    const decode = (btn) => {
+      if (still) return;
+      const text = btn.dataset.name;
+      const t0 = performance.now();
+      const tick = (now) => {
+        const k = Math.min(1, (now - t0) / 420);
+        const locked = Math.floor(k * k * text.length * 1.15);
+        btn.textContent = k >= 1 ? text : Array.from(text, (c, j) => (j < locked || c === ' '
+          ? c : DECODE_GLYPHS[(Math.random() * DECODE_GLYPHS.length) | 0])).join('');
+        if (k < 1) btn._raf = requestAnimationFrame(tick);
+      };
+      cancelAnimationFrame(btn._raf);
+      tick(t0);
+    };
+    const frame = () => {
+      raf = 0;
+      const d = target - cur;
+      const move = Math.abs(d) < 0.001 ? d : d * (still ? 1 : 0.075);
+      cur += move;
+      drift += move;
+      const rowH = items[0].li.offsetHeight || 1;
+      const unit = parseFloat(getComputedStyle(hero).getPropertyValue('--u')) || rowH / 39;
+      const range = 72 * (unit || 1);
+      namesEl.style.transform = `translate3d(0,${(-(rowsAbove + active0 + cur + 0.5) * rowH).toFixed(2)}px,0)`;
+      items.forEach(({ li, i }) => {
+        // the wave runs by the project, not the row, so a wrap never jolts it
+        const x = ((Math.sin(12 * i + drift * 1.1 - Math.PI / 2) + 1) / 2) * range;
+        li.style.transform = `translate3d(${(-x).toFixed(2)}px,0,0)`;
+      });
+      const row = rowsAbove + active0 + Math.round(cur);
+      if (row !== focus) {
+        if (items[focus]) { items[focus].li.classList.remove('is-focus'); items[focus].li.removeAttribute('aria-current'); }
+        focus = row;
+        items[row].li.classList.add('is-focus');
+        items[row].li.setAttribute('aria-current', 'true');
+        decode(items[row].btn);
+      }
+      if (Math.abs(target - cur) > 0.0005) raf = requestAnimationFrame(frame);
+    };
+    const active0 = active;
+    return {
+      move(dir) {
+        target += dir;
+        // the list repeats every N rows: once a whole run has gone by, step
+        // back a run, unseen
+        if (target >= N && cur >= N) { target -= N; cur -= N; }
+        if (target <= -N && cur <= -N) { target += N; cur += N; }
+        if (!raf) raf = requestAnimationFrame(frame);
+      },
+      draw() { if (!raf) raf = requestAnimationFrame(frame); },
+    };
+  })();
+  window.addEventListener('resize', () => nameCol.draw());
+
+  function paint() {
+    slides.forEach((slide, k) => {
+      const p = PROJECTS[mod(active + k - SPAN)];
+      const img = slide.firstChild;
+      const src = cover(p);
+      if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+      const mid = k === SPAN;
+      slide.classList.toggle('is-active', mid);
+      slide.setAttribute('aria-label', mid ? `Open ${p.name}` : `Show ${p.name}`);
+      slide.tabIndex = mid ? 0 : -1;
+    });
+  }
+
+  function label() {
+    const p = PROJECTS[active];
+    yearEl.textContent = p.year || '';
+    // the big dark copy behind: load the next one on the back image, then
+    // swap them over
+    const src = cover(p);
+    if (bg[front].getAttribute('src') === src) return;
+    const back = bg[1 - front];
+    const show = () => {
+      back.classList.add('is-on');
+      bg[front].classList.remove('is-on');
+      front = 1 - front;
+    };
+    back.setAttribute('src', src);
+    if (back.decode) back.decode().then(show, show);
+    else show();
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    if (!running || still) return;
+    timer = setTimeout(() => {
+      // only while the hero is the screen being looked at
+      const away = hovering || document.hidden || window.scrollY > window.innerHeight * 0.5
+        || document.documentElement.classList.contains('is-menu-open');
+      if (away) schedule();
+      else go(1);
+    }, DWELL_MS);
+  }
+
+  reel.addEventListener('pointerenter', () => { hovering = true; });
+  reel.addEventListener('pointerleave', () => { hovering = false; });
+
+  paint();
+  label();
+  nameCol.draw();
+
+  const start = () => {
+    if (running) return;
+    running = true;
+    schedule();
+  };
+  if (!document.documentElement.classList.contains('is-loading')) start();
+
+  return {
+    slides,
+    start,
+    cover: (k) => slides[k].firstChild.getAttribute('src'),
+    middle: SPAN,
+  };
+})();
+
+// ---------- Loading screen (home, Figma 1643:409 → 1643:568) ----------
+// Seven thin bars in the middle of the dark fill up red, rising from the
+// bottom bar up, as the count runs to 100 — the count trailing the cursor. The count waits at HOLD for the
+// hero's projects and type (MAX_MS stops a stalled one keeping anyone out).
+// At 100 the bars burst open: each one widens and then opens out onto its
+// slide in the hero's column — the middle bar first, the others after it,
+// outwards — its project coming up inside it, the ones off the middle dimmed
+// as the column has them. Then the dark lets go of the page beneath, the
+// rail and nav come in, the title builds out of pixel blocks and the rest
+// of the type scrambles in.
 const load = document.getElementById('load');
 
 if (load && document.documentElement.classList.contains('is-loading')) {
   const countEl = document.getElementById('loadCount');
-  const ring = document.getElementById('loadRing');
-  const globeCanvas = document.getElementById('loadGlobe');
-  const flood = document.getElementById('loadFlood');
-  const marquee = load.querySelector('.load__marquee');
-  const faces = Array.from(ring.querySelectorAll('.load__face'));
+  const barsWrap = document.getElementById('loadBars');
+  const bars = Array.from(barsWrap.children);
 
-  const RED_MS = 1100;      // frame 1 holds before the sheet moves
-  const FLY_MS = 1100;      // the sheet's quarter turn and shrink down to card 9
-  const SPREAD_MS = 520;    // the side cards sliding out from behind card 9
-  const SPREAD_FROM = RED_MS + FLY_MS;
-  // the turn picks up while the side cards are still settling, so opening and
-  // turning run on as one move rather than stop and start
-  const SPIN_FROM = SPREAD_FROM + SPREAD_MS * 0.6;
-  const SPEED = 300;        // deg/s once up to speed
-  const SPIN_UP = 600;      // ms to get up to speed
-  const LAND_DEG = 180;     // where 957 faces front (mod 360)
-  const TURNS = 3;          // full turns before it lands: 3 and a half in all, onto 957
-  const BRAKE_DEG = 270;    // how far before the landing it starts to brake
-  const STOP_AT = TURNS * 360 + LAND_DEG - BRAKE_DEG;
-  const FAN = 0.75;        // how far a card turns with its place on the drum
-  const PART_MS = 120;      // the name parts to the edges almost as the screen comes up
-  const LIFT_MS = PART_MS + 700; // …and runs straight on up to the top edge
-  const MAX_MS = 10000;
-  const HOLD = 92;
-  const FULL_MS = 450;      // 100 on 957, a beat, before the way out
-  const RISE_MS = 1100;     // the dark rising over the landed cards, in staggered columns
-  const GLOBE_IN = 600;     // …growing in
-  const TURN_MS = 1500;     // its half turn
-  const BLAST_MS = 1600;    // then it blows apart, slowly
+  const MIN_MS = 2600;      // the shortest the fill takes
+  const HOLD = 92;          // where the count waits for the page
+  const MAX_MS = 9000;
+  const FULL_MS = 380;      // 100, a beat, then the burst
+  const BURST_MS = 1250;    // one bar's flight
+  const STAGGER = 85;       // between one ring of bars and the next, outwards
+  const CLEAR_MS = 700;     // the dark letting go (.load.is-clear)
 
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
+  const ease = (t) => (t < 0.5 ? 16 * t ** 5 : 1 - (-2 * t + 2) ** 5 / 2);
 
-  const heroAssets = Array.from(document.querySelectorAll('#heroCaseWhitePhoto, .hx__case-clear'), async (node) => {
-    const image = new Image();
-    image.src = node.getAttribute('href');
-    await image.decode();
-  });
-  if (document.fonts) {
-    heroAssets.push(
-      document.fonts.load('400 64px Anton'),
-      document.fonts.load('400 24px Roboto'),
-      document.fonts.load('500 16px "Geist Mono"')
-    );
+  // what the page needs before the count passes HOLD: the projects in the
+  // column and the type
+  const needs = [];
+  if (heroReel) {
+    heroReel.slides.forEach((slide) => {
+      const img = slide.firstChild;
+      if (img.decode) needs.push(img.decode());
+    });
   }
-  const terminal = document.getElementById('heroTerminal');
-  if (terminal && !terminal.hasAttribute('data-terminal-booted')) {
-    heroAssets.push(new Promise((resolve) => {
-      terminal.addEventListener('hero:terminal-ready', resolve, { once: true });
-    }));
+  if (document.fonts) {
+    needs.push(document.fonts.load('400 64px Anton'), document.fonts.load('400 24px Roboto'), document.fonts.load('700 16px Roboto'));
   }
   let ready = false;
-  Promise.allSettled(heroAssets).then(() => { ready = true; });
-
-  const cardUnit = () => Math.min(load.clientHeight / 963, load.clientWidth / 700);
-
-  // the drum: four cards a quarter apart, 9 · 5 · 957 · 7. Each sits at its
-  // place on the circle but turns only FAN of that angle, so the neighbours
-  // still show at the sides — steep, narrow slivers just off card 9's edges
-  // (a quarter turn would put them edge-on);
-  // no two cards cut through each other at any point of the turn, and
-  // a card going round the back shows its back, darker, so all four read as
-  // they turn. Upright the whole way: the only turn is about the vertical axis.
-  // spread opens the drum from card 9: the neighbours start tucked well in
-  // behind it, slide out sideways flat, and only turn to their angle once
-  // they've cleared its edges; the card behind joins once it's open.
-  const wrap = (v) => ((v % 360) + 540) % 360 - 180;
-  const rad = (d) => (d * Math.PI) / 180;
-  const setSpin = (deg, spread = 1) => {
-    const cu = cardUnit();
-    const R = 230 * cu;   // the side cards rest ~24px off card 9's edges, a ~51px sliver each
-    faces.forEach((face, i) => {
-      const phi = wrap(i * 90 - deg) * spread;
-      const x = R * Math.sin(rad(phi));
-      // tucked in behind card 9 while it opens; the left card a little deeper
-      // than the right, so the two never cross on their way out
-      const tuck = i === 0 ? 0 : (1 - spread) * (i === 3 ? 130 : 110) * cu;
-      const z = R * (Math.cos(rad(phi)) - 1) - tuck;
-      const a = phi * FAN * spread * spread;
-      face.style.transform = `translate3d(${x.toFixed(2)}px,0,${z.toFixed(2)}px) rotateY(${a.toFixed(2)}deg)`;
-      face.style.opacity = spread >= 1 || i !== 2 ? '1' : '0';
-      face.style.setProperty('--lit', (0.6 + 0.4 * Math.cos(rad(a))).toFixed(3));
-    });
-  };
-  setSpin(0, 0);
+  Promise.allSettled(needs).then(() => { ready = true; });
 
   // ---- the Home page, held back while the loader runs ----
-  // The type that will scramble in waits hidden while the globe turns.
   const SCRAMBLE_POOL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
   const introTargets = [
-    ...document.querySelectorAll('.nav__links > a, .nav__lang span, .nav__pill[data-contact-open]'),
     ...document.querySelectorAll('.hnav__links a, .hnav__cta'),
-    ...document.querySelectorAll('.hero__label, .hero__social-list span, .hero__lead, .hx__lead'),
+    ...document.querySelectorAll('.hx__lead'),
   ];
   introTargets.forEach((el) => { el.style.visibility = 'hidden'; });
-  // the rail, the nav bar and the drum stay away while the globe turns over
-  // the opened page; they come in as it blows apart (CSS: .is-intro-hold)
+  // the rail, the nav bar and the hero's small type stay away until the
+  // dark lets go (CSS: .is-intro-hold)
   document.documentElement.classList.add('is-intro-hold');
-  const navLogo = document.querySelector('.nav__logo');
-  if (navLogo) navLogo.style.opacity = '0';
 
   // scramble in: every letter starts as a random one and settles left to right
   const scrambleIn = (el, delay) => {
@@ -2501,272 +2674,112 @@ if (load && document.documentElement.classList.contains('is-loading')) {
     }, delay);
   };
 
-  // the hero title builds itself out of pixel blocks with the rest of the page
-  const heroTitle = document.querySelector('.hero__title, .hx__title');
+  const heroTitle = document.querySelector('.hx__title');
   if (heroTitle) heroTitle.style.visibility = 'hidden';
 
-  const revealPage = () => {
-    if (heroTitle) pixelReveal(heroTitle, { duration: 1300 });
-    if (navLogo) {
-      navLogo.style.transition = 'opacity .6s ease';
-      navLogo.style.opacity = '';
-    }
-    introTargets.forEach((el, i) => scrambleIn(el, i * 45));
-  };
-
-  // ---- the ASCII globe ----
-  // A sphere of mono characters in red: land (3D value noise on the sphere)
-  // in o 0 O @, sea in . : ', both shaded by a light from the upper left. It grows in over the open page while turning half a turn about
-  // its axis, then blows apart — letters fly out from the centre, flickering
-  // to random ones as they go, each on its own luck.
-  const hash3 = (x, y, z) => {
-    let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177);
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
-  };
-  const noise3 = (x, y, z) => {
-    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
-    const xf = x - xi, yf = y - yi, zf = z - zi;
-    const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
-    const l = (a, b, t) => a + (b - a) * t;
-    return l(
-      l(l(hash3(xi, yi, zi), hash3(xi + 1, yi, zi), u), l(hash3(xi, yi + 1, zi), hash3(xi + 1, yi + 1, zi), u), v),
-      l(l(hash3(xi, yi, zi + 1), hash3(xi + 1, yi, zi + 1), u), l(hash3(xi, yi + 1, zi + 1), hash3(xi + 1, yi + 1, zi + 1), u), v),
-      w,
-    );
-  };
-  const land = (x, y, z) => 0.6 * noise3(x * 1.7 + 9, y * 1.7 + 3, z * 1.7 + 5)
-    + 0.3 * noise3(x * 3.4 + 1, y * 3.4 + 7, z * 3.4 + 2)
-    + 0.1 * noise3(x * 6.8, y * 6.8, z * 6.8);
-  // as in the reference: land in o 0 O @ from shade to light, sea in . : '
-  const LAND = 'o0O@';
-  const SEA = ".:'";
-
-  const releaseHero = (dark) => {
-    dark.classList.add('is-gone');
+  const release = () => {
+    load.classList.add('is-clear');
     document.documentElement.classList.remove('is-loading', 'is-intro-hold');
     document.dispatchEvent(new Event('hero:reveal'));
     if (lenis) { lenis.resize(); lenis.start(); }
-    revealPage();
+    if (heroTitle) pixelReveal(heroTitle, { duration: 1300 });
+    introTargets.forEach((el, i) => scrambleIn(el, 120 + i * 45));
+    if (heroReel) heroReel.start();
+    setTimeout(() => load.remove(), CLEAR_MS + 100);
   };
 
-  const runGlobe = (dark) => {
-    const gctx = globeCanvas?.getContext('2d');
-    const finish = () => {
-      globeCanvas?.remove();
-      dark.remove();
+  // ---- the burst: each bar flies from where it sits onto its slide ----
+  const burst = () => {
+    window.removeEventListener('pointermove', onMove);
+    load.classList.add('is-out');
+    if (!heroReel) { release(); return; }
+    const from = bars.map((bar) => bar.getBoundingClientRect());
+    const to = heroReel.slides.map((slide) => slide.getBoundingClientRect());
+    barsWrap.classList.add('is-burst');
+    const mid = heroReel.middle;
+    const imgs = bars.map((bar, i) => {
+      const r = from[i];
+      Object.assign(bar.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+      const img = document.createElement('img');
+      img.alt = '';
+      img.src = heroReel.cover(i);
+      bar.appendChild(img);
+      return img;
+    });
+    const t0 = performance.now();
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const fly = (now) => {
+      let done = true;
+      bars.forEach((bar, i) => {
+        const t = clamp01((now - t0 - Math.abs(i - mid) * STAGGER) / BURST_MS);
+        if (t < 1) done = false;
+        // across first, then open out top to bottom onto the slide
+        const ex = ease(clamp01(t / 0.62));
+        const ey = ease(clamp01((t - 0.18) / 0.82));
+        const a = from[i];
+        const b = to[i];
+        bar.style.left = `${lerp(a.left, b.left, ex)}px`;
+        bar.style.width = `${lerp(a.width, b.width, ex)}px`;
+        bar.style.top = `${lerp(a.top, b.top, ey)}px`;
+        bar.style.height = `${lerp(a.height, b.height, ey)}px`;
+        const show = clamp01((t - 0.5) / 0.4);
+        imgs[i].style.opacity = show.toFixed(3);
+        bar.style.setProperty('--bar-dim', (i === mid ? 0 : 0.67 * show).toFixed(3));
+      });
+      if (!done) { requestAnimationFrame(fly); return; }
+      release();
     };
-    if (!gctx) {
-      releaseHero(dark);
-      finish();
-      return;
-    }
+    requestAnimationFrame(fly);
+  };
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+  // ---- the count, following the cursor ----
+  // it waits at its Figma spot (low on the right) and, once the pointer
+  // moves, trails it down and to the right of the pointer, easing after it
+  let pointer = null;
+  const onMove = (e) => { if (e.pointerType !== 'touch') pointer = { x: e.clientX, y: e.clientY }; };
+  window.addEventListener('pointermove', onMove, { passive: true });
+  let cx = null;
+  let cy = null;
+  const placeCount = () => {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    globeCanvas.classList.add('is-on');
-    globeCanvas.width = Math.round(vw * dpr);
-    globeCanvas.height = Math.round(vh * dpr);
-    gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    gctx.textBaseline = 'middle';
-    gctx.textAlign = 'center';
-    const cx = vw / 2;
-    const cy = vh / 2;
-    const radius = Math.min(vw, vh) * 0.3;
-    const fs = Math.max(7, Math.min(16, radius / 15));
-    const cells = [];
-
-    for (let row = 0, gy = -radius; gy <= radius; row++, gy += fs * 1.05) {
-      for (let col = 0, gx = -radius; gx <= radius; col++, gx += fs * 0.62) {
-        const nx = gx / radius, ny = gy / radius;
-        const d = nx * nx + ny * ny;
-        if (d > 1) continue;
-        const nz = Math.sqrt(1 - d);
-        const lit = clamp01(0.35 + 0.65 * (nz * 0.75 - nx * 0.3 - ny * 0.35));
-        const angle = Math.atan2(ny, nx) + (hash3(col, row, 11) - 0.5) * 1.2;
-        const distance = radius * (0.18 + 1.45 * hash3(col, row, 23) ** 2);
-        const start = hash3(col, row, 37) * 0.27;
-        cells.push({
-          gx, gy, nx, ny, nz, lit, start,
-          blastLand: land(-nx, ny, -nz) > 0.53,
-          dx: Math.cos(angle) * distance,
-          dy: Math.sin(angle) * distance,
-          speck: hash3(col, row, 53) > 0.62,
-          color: 'rgb(' + Math.round(185 + 70 * lit) + ',' + Math.round(14 + 36 * lit) + ',' + Math.round(10 + 26 * lit) + ')'
-        });
-      }
+    const u = Math.min(vw / 1920, vh / 977);
+    const w = countEl.offsetWidth;
+    const h = countEl.offsetHeight;
+    let tx = vw - 134 * u - w;
+    let ty = 722 * u + 0.12 * h;
+    if (pointer) {
+      tx = Math.min(vw - w - 8, pointer.x + 22);
+      ty = Math.min(vh - h - 8, pointer.y + 22);
     }
-
-    // Keep the transition on one clock. If drawing stalls, resume the turn
-    // and dispersal together with the backdrop rather than skipping them.
-    let time = 0;
-    let last = 0;
-    let released = false;
-    const tick = (now) => {
-      const elapsed = last ? now - last : 0;
-      if (last && elapsed < 31) { requestAnimationFrame(tick); return; }
-      last = now;
-      time += Math.min(67, elapsed);
-
-      const q = clamp01((time - TURN_MS) / BLAST_MS);
-      if (q >= 0.24 && !released) {
-        released = true;
-        releaseHero(dark);
-      }
-      if (q >= 1) { finish(); return; }
-
-      const grow = 1 - (1 - clamp01(time / GLOBE_IN)) ** 3;
-      const scale = 0.35 + 0.65 * grow;
-      const k = clamp01(time / TURN_MS);
-      const rot = Math.PI * (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
-      const cr = Math.cos(rot), sr = Math.sin(rot);
-      gctx.clearRect(0, 0, vw, vh);
-      gctx.font = '500 ' + fs * scale + 'px "Geist Mono", "Roboto Mono", monospace';
-
-      for (const cell of cells) {
-        const { gx, gy, nx, ny, nz, lit, start, dx, dy } = cell;
-        const isLand = q > 0 ? cell.blastLand : land(nx * cr + nz * sr, ny, -nx * sr + nz * cr) > 0.53;
-        const glyphs = isLand ? LAND : SEA;
-        const glyph = glyphs[Math.min(glyphs.length - 1, Math.floor(lit * glyphs.length))];
-        const local = clamp01((q - start) / (1 - start));
-        const drift = 1 - (1 - local) ** 3;
-        const fade = (1 - local) ** 1.3;
-        const alpha = (isLand ? 0.55 + 0.45 * lit : 0.4 + 0.35 * lit) * grow * fade;
-        if (alpha < 0.015) continue;
-        const x = cx + gx * scale;
-        const y = cy + gy * scale;
-        gctx.fillStyle = cell.color;
-        gctx.globalAlpha = alpha;
-        gctx.fillText(glyph, x + dx * drift * 0.62, y + dy * drift * 0.62);
-        if (local > 0 && cell.speck) {
-          gctx.globalAlpha = alpha * Math.min(0.65, local * 3);
-          gctx.fillText(isLand ? 'o' : '.', x + dx * drift, y + dy * drift);
-        }
-      }
-      requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
+    if (cx === null) { cx = tx; cy = ty; }
+    cx += (tx - cx) * 0.14;
+    cy += (ty - cy) * 0.14;
+    countEl.style.transform = `translate3d(${cx.toFixed(1)}px,${cy.toFixed(1)}px,0)`;
   };
 
-  const leave = () => {
-    load.classList.add('is-out');
-    const dark = document.createElement('div');
-    dark.className = 'load-dark';
-    dark.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(dark);
-    dark.style.clipPath = 'inset(100% 0 0)';
-    const t0 = performance.now();
-    const rise = (now) => {
-      const k = clamp01((now - t0) / RISE_MS);
-      dark.style.clipPath = pixelWipeClip(k, 'below');
-      if (k < 1) { requestAnimationFrame(rise); return; }
-      dark.style.clipPath = 'none';
-      load.remove();
-      runGlobe(dark);
-    };
-    requestAnimationFrame(rise);
-  };
-
-  // the sheet in flight: in one move it turns a quarter clockwise, flat in its
-  // own plane, and shrinks into the centre as the upright card 9, the turn and
-  // the shrink on the same curve. The sheet keeps its own landscape box the
-  // whole way (screen → 550 × 276) and the quarter turn stands it up; card 9's
-  // art rides inside, turned back the other way, and comes up as it lands
-  const lerp = (a, b, t) => a + (b - a) * t;
-  const inOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-  const art = flood.querySelector('img');
-  const fly = (k) => {
-    const vw = load.clientWidth;
-    const vh = load.clientHeight;
-    const cu = cardUnit();
-    const e = inOut(k);
-    const w = lerp(vw, 550 * cu, e);
-    const h = lerp(vh, 276 * cu, e);
-    flood.style.width = `${w}px`;
-    flood.style.height = `${h}px`;
-    flood.style.transform = `translate(-50%,-50%) rotate(${90 * e}deg)`;
-    flood.style.borderRadius = `${12 * cu * e}px`;  // square screen → the card's soft corners
-    // the running name behind is out of focus while the sheet is in flight,
-    // and comes sharp as it lands
-    marquee.style.filter = `blur(${(14 * cu * (1 - k ** 3)).toFixed(2)}px)`;  // holds, then clears at the end
-    art.style.width = `${h}px`;
-    art.style.height = `${w}px`;
-    art.style.opacity = clamp01((k - 0.7) / 0.25).toFixed(3);
-  };
-
+  // ---- the fill ----
   const start = performance.now();
   let p = 0;
   let fullAt = 0;
-  let stop = null;
-
   const step = (now) => {
     const elapsed = now - start;
-
-    if (elapsed >= RED_MS) {
-      const k = clamp01((elapsed - RED_MS) / FLY_MS);
-      // the drum (folded, so only card 9 shows) fades in under the sheet's
-      // last stretch, then takes over from it
-      if (k >= 0.9) load.classList.add('is-landing');
-      if (k < 1) fly(k);
-      else if (!load.classList.contains('is-landed')) {
-        load.classList.add('is-landed');
-        marquee.style.filter = 'none';
-      }
-    }
-    // the side cards slide out from behind card 9
-    // smootherstep: eases in and out, so the cards glide out rather than snap
-    const sk = clamp01((elapsed - SPREAD_FROM) / SPREAD_MS);
-    const spread = sk * sk * sk * (sk * (sk * 6 - 15) + 10);
-
-    // the drum: up to speed, then a steady turn — three turns, and on for as
-    // many more as the page still needs
-    const t = Math.max(0, elapsed - SPIN_FROM);
-    const cruise = t < SPIN_UP ? (SPEED * t * t) / (2 * SPIN_UP * 1000) : SPEED * (t - SPIN_UP / 2) / 1000;
-
-    const done = (ready && cruise >= STOP_AT) || elapsed >= MAX_MS;
-    if (!stop && done && t > 0) {
-      // brake onto the next 957 about BRAKE_DEG ahead (after three turns that's
-      // three and a half in all), leaving at the speed it was going and
-      // settling with none
-      const from = cruise;
-      const to = LAND_DEG + 360 * Math.ceil((from + BRAKE_DEG - 30 - LAND_DEG) / 360);
-      const dist = to - from;
-      const ms = Math.min(2400, Math.max(1000, (2 * dist / SPEED) * 1000));
-      stop = { at: now, from, to, ms, p };
-    }
-
-    let deg = cruise;
-    if (stop) {
-      // Hermite from (from, SPEED) to (to, 0)
-      const s = clamp01((now - stop.at) / stop.ms);
-      const v = (SPEED * stop.ms) / 1000;
-      deg = (2 * s ** 3 - 3 * s ** 2 + 1) * stop.from + (s ** 3 - 2 * s ** 2 + s) * v + (-2 * s ** 3 + 3 * s ** 2) * stop.to;
-      // the count runs the rest of the way with the stop and hits 100 on landing
-      p = stop.p + (100 - stop.p) * (1 - (1 - s) * (1 - s));
-      if (s >= 1) p = 100;
-    } else {
-      // a third of the count before the turn, the rest of the way to HOLD with it
-      const target = elapsed < SPIN_FROM
-        ? 35 * (elapsed / SPIN_FROM)
-        : 35 + (HOLD - 35) * Math.min(1, cruise / STOP_AT);
-      p += (target - p) * 0.15;
-    }
-    setSpin(deg, spread);
+    const run = (100 * elapsed) / MIN_MS;
+    const target = ready || elapsed >= MAX_MS ? Math.min(100, run) : Math.min(HOLD, run);
+    p += (target - p) * 0.12;
+    if (target >= 100 && p > 99.5) p = 100;
+    // red rising through the stack from the bottom bar up
+    const n = bars.length;
+    bars.forEach((bar, i) => {
+      bar.style.setProperty('--f', clamp01((p / 100) * n - (n - 1 - i)).toFixed(4));
+    });
     countEl.textContent = String(Math.round(p)).padStart(2, '0');
-
-    if (p >= 100 && !fullAt) {
-      fullAt = now;
-      load.classList.add('is-full');
-    }
-    if (fullAt && now - fullAt >= FULL_MS) { leave(); return; }
+    placeCount();
+    if (p >= 100 && !fullAt) fullAt = now;
+    if (fullAt && now - fullAt >= FULL_MS) { burst(); return; }
     requestAnimationFrame(step);
   };
 
   if (lenis) lenis.stop();
-  // on a timer rather than the frame loop, so it lands on cue even before the
-  // first frames come through
-  setTimeout(() => load.classList.add('is-part'), PART_MS);
-  setTimeout(() => load.classList.add('is-lift'), LIFT_MS);
   requestAnimationFrame(step);
 }
