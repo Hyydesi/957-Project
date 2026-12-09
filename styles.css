@@ -1751,33 +1751,51 @@ body.is-pmodal-open{overflow:hidden;}
   .home .works__grid:not(.is-list){margin-top:78vh;}
 }
 
-/* the rail: red, its darker head (--fill, set by script.js from the scroll)
-   over the top, the menu button at its foot */
+/* The scroll fill grows inside the outline, behind the logo and menu. */
 .rail{
   position:fixed;z-index:300;left:calc(16 * var(--u));top:calc(16 * var(--u));
   width:calc(80 * var(--u));height:calc(100vh - 41 * var(--u));
-  background:var(--red-brand, #d90100);overflow:hidden;
+  background:rgb(255 255 255 / 5%);overflow:hidden;
+  -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
+}
+.rail::after{
+  content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  border:1px solid rgba(140,140,140,.55);
 }
 .rail__fill{
   position:absolute;left:0;top:0;width:100%;
-  height:var(--fill, calc(150 * var(--u)));background:#b50100;
+  /* About 18% white once composited over the 5% track. */
+  height:var(--fill, calc(150 * var(--u)));background:rgb(255 255 255 / 13.7%);
+  box-shadow:inset 0 -1px rgba(140,140,140,.38);
 }
 .rail__logo{position:absolute;z-index:1;left:calc(12 * var(--u));top:calc(20 * var(--u));width:calc(56 * var(--u));display:block;}
 .rail__logo img{display:block;width:100%;height:auto;}
+.rail__logo.is-on-light img{filter:brightness(0);}
 .rail__menu{
-  position:absolute;left:0;bottom:calc(10 * var(--u));width:100%;height:calc(48 * var(--u));
+  --rail-menu-ink:var(--white);
+  position:absolute;z-index:1;left:0;bottom:calc(10 * var(--u));width:100%;height:calc(48 * var(--u));
   display:block;cursor:pointer;
 }
+.rail__menu.is-on-light{--rail-menu-ink:#000;}
 /* the two lines of the menu icon; open, they meet in the middle and cross */
 .rail__menu i{
+  --rail-menu-turn:.5s;
   position:absolute;left:50%;top:50%;width:calc(36 * var(--u));height:calc(3 * var(--u));min-height:2px;
-  border-radius:3px;background:var(--white);
+  border-radius:3px;background:var(--rail-menu-ink);
   transform:translate(-50%,-50%) translateY(calc(-3.75 * var(--u)));
-  transition:transform .5s cubic-bezier(.76,0,.24,1);
+  transition:transform var(--rail-menu-turn) cubic-bezier(.76,0,.24,1);
 }
 .rail__menu i:last-child{transform:translate(-50%,-50%) translateY(calc(3.75 * var(--u)));}
-.is-menu-open .rail__menu i:first-child{transform:translate(-50%,-50%) rotate(45deg);}
+.is-menu-open .rail__menu i:first-child{
+  transform:translate(-50%,-50%) rotate(45deg);
+  background:linear-gradient(90deg,var(--rail-menu-ink) calc(50% - 3px),transparent calc(50% - 3px) calc(50% + 3px),var(--rail-menu-ink) calc(50% + 3px));
+  animation:railMenuCut 0s var(--rail-menu-turn) backwards;
+}
 .is-menu-open .rail__menu i:last-child{transform:translate(-50%,-50%) rotate(-45deg);}
+@keyframes railMenuCut{from{background:var(--rail-menu-ink);}}
+@media(prefers-reduced-motion:reduce){
+  .rail__menu i{--rail-menu-turn:0s;}
+}
 
 /* the nav: a grey bar top-right, the links in Anton, the red call button */
 .hnav{
@@ -1830,7 +1848,7 @@ body.is-pmodal-open{overflow:hidden;}
 .mpanel__link{
   display:block;overflow:hidden;
   font-family:var(--font-display);font-weight:400;text-transform:uppercase;white-space:nowrap;
-  font-size:calc(120 * var(--u));line-height:1.2;letter-spacing:calc(-1.6 * var(--u));color:var(--white);
+  font-size:calc(120 * var(--u));line-height:1;letter-spacing:calc(-1.6 * var(--u));color:var(--white);
 }
 .mpanel__link > span{display:block;transform:translateY(105%);transition:transform .6s cubic-bezier(.76,0,.24,1), color .25s ease;}
 .mpanel__link:hover > span{color:#ff4d4c;}

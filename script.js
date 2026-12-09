@@ -1066,7 +1066,7 @@ if (heroStage && heroMedia) {
 }
 
 // ---------- Home: rail, menu and the about stage (Figma 1557:3976, 1574:4469) ----------
-// The rail's darker head grows with the page: from 150 design px at the top
+// The rail's translucent fill grows with the page: from 150 design px at the top
 // to the rail's full height at the bottom. Its button opens the menu panel
 // out of the rail (CSS does the move off .is-menu-open on <html>); the big
 // links and the socials are wrapped so each rises in on its own beat, and a
@@ -1248,6 +1248,8 @@ function pixelWipeClip(progress, direction) {
   const light = document.getElementById('abLight');
   if (!stage || !light) return;
   const core = document.querySelector('#cfStage .corefield');
+  const railControls = document.querySelectorAll('.rail__logo, .rail__menu');
+  const railHitTest = railControls.length && document.createElement('canvas').getContext('2d');
   const lines = [...stage.querySelectorAll('.ab__line')];
   const video = stage.querySelector('.ab__video');
   let onScreen = false;
@@ -1268,15 +1270,17 @@ function pixelWipeClip(progress, direction) {
     const aPx = W < 900 ? (W - 84) / 763 : Math.min(W / 1920, H / 999);
 
     const exit = Math.min(1, Math.max(0, (p - 0.69) / 0.28));
+    let lightClip;
     if (exit >= 1) {
-      light.style.clipPath = 'inset(0 0 100%)';
+      lightClip = 'inset(0 0 100%)';
     } else if (exit > 0) {
-      light.style.clipPath = pixelWipeClip(exit, 'above');
+      lightClip = pixelWipeClip(exit, 'above');
     } else if (p < 0.3) {
-      light.style.clipPath = pixelWipeClip(smooth(p / 0.3), 'from-right');
+      lightClip = pixelWipeClip(smooth(p / 0.3), 'from-right');
     } else {
-      light.style.clipPath = 'inset(0)';
+      lightClip = 'inset(0)';
     }
+    light.style.clipPath = lightClip;
 
     // Ease the Core into view just before the column wave reaches its midpoint.
     if (core) {
@@ -1284,6 +1288,23 @@ function pixelWipeClip(progress, direction) {
       core.style.translate = entering
         ? `0 ${(3 * p - 2) * H * (1 - smooth((p - 0.76) / 0.22))}px`
         : '';
+    }
+
+    if (railHitTest) {
+      const lightRect = light.getBoundingClientRect();
+      const lightPath = lightClip.startsWith('path(') ? new Path2D(lightClip.slice(6, -2)) : null;
+      // The wipe can reach the logo and menu icon at different scroll positions.
+      for (const control of railControls) {
+        const rect = control.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        const insideLight = x >= lightRect.left && x < lightRect.right && y >= lightRect.top && y < lightRect.bottom;
+        const onLight = insideLight && (lightClip === 'inset(0)' || (
+          lightPath && railHitTest.isPointInPath(lightPath, x - lightRect.left, y - lightRect.top)
+        ));
+        const coveredByCore = onLight && core && document.elementsFromPoint(x, y).includes(core);
+        control.classList.toggle('is-on-light', onLight && !coveredByCore);
+      }
     }
 
     // the lines home, then the copy
