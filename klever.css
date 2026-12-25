@@ -77,9 +77,9 @@
   .kl-icon-card:last-child svg{height:46%;}
 }
 
-/* TIMELINE — a black band the width of the 1440 frame */
+/* TIMELINE — the width of the 1440 frame, on the page's own dark */
 .kl-timeline{
-  width:min(1440px,100%);margin:0 auto;background:#000;padding-top:40px;
+  width:min(1440px,100%);margin:0 auto;padding-top:40px;
 }
 .kl-timeline > *{width:var(--kl-col);margin-left:auto;margin-right:auto;}
 .kl-timeline__head{
@@ -138,6 +138,8 @@
 }
 .kl-block{display:flex;flex-direction:column;gap:110px;}
 .kl-block--tight{gap:40px;}
+/* a heading sits close over its own paragraph: 16px */
+.kl-block--tight > .kl-headline + :is(.kl-lead,.ev-research){margin-top:-24px;}
 .kl-intro{display:flex;flex-wrap:wrap;gap:24px 47px;}
 .kl-intro .kl-headline{width:466px;max-width:100%;}
 .kl-intro__text{
@@ -153,7 +155,10 @@
 /* four sketches, two by two; each pair shares its row by its own proportions */
 .kl-sketches{display:grid;grid-template-columns:1fr 1fr;gap:14px 8px;}
 .kl-sketches img{width:100%;aspect-ratio:500/625;object-fit:cover;display:block;}
-@media(max-width:700px){.kl-block{gap:48px;}}
+@media(max-width:700px){
+  .kl-block{gap:48px;}
+  .kl-block--tight > .kl-headline + :is(.kl-lead,.ev-research){margin-top:-32px;}
+}
 
 .kl-explore{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:40px;}
 .kl-explore__text{

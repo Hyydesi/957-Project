@@ -12,12 +12,11 @@
 //     round the corner they run straight out to the screen's corners; as the
 //     next card comes into view they swing onto the line between the two
 //     cards, and halfway round they lie level between them
-//   · it slides up over the Core as a bare dark screen.
-//     Scrolling continues naturally; after a short lead-in the first card
-//     peeks up from the foot of the screen, and from there it rises the rest
-//     of the way by itself and snaps into place, where its edges and
-//     keywords flicker on. Scrolling back up, it drops out of sight by
-//     itself onto the bare screen
+//   · it slides up over the Core as a bare dark screen, and one scroll at
+//     the foot of the Core is enough: the dark fills the screen by itself
+//     and the first card rises straight after it, in one move, into place,
+//     where its edges and keywords flicker on. Scrolling back up, the card
+//     drops out of sight by itself onto the bare screen
 //   · a tick per service along the foot of the screen keeps count
 //   · the room is seen through a lens that bends it toward the screen's
 //     corners (a fisheye, as on a curved screen): the keywords are drawn in
@@ -67,8 +66,8 @@
   const SETTLE_TIME = 0.6;    // s the snap glide takes
   const PUSH = 0.15;          // share of the way to the next stop that commits to it
   const GESTURE_GAP = 180;    // ms without a wheel tick that ends a gesture (trackpads coast)
-  const LEAD = 0.55;          // share of the intro the screen stays bare before the first card shows
-  const RISE_TIME = 0.9;      // s the first card takes to rise the rest of the way by itself
+  const COVER_TIME = 0.8;     // s the dark takes to fill the screen over the Core
+  const RISE_TIME = 0.9;      // s the first card takes to rise after it
   const HYSTERESIS = 0.55;    // how far past halfway before the open service changes
   const AT_REST = 0.003;      // how close to its stop the room must be for hover (0.27°)
   const TILT_ANGLE = 10;      // degrees at the far edge of the card
@@ -340,10 +339,8 @@
     const s = -r.top;
     pos = Math.min(N - 1, Math.max(0, (s - intro) / step));
     inView = r.top < window.innerHeight && r.bottom > 0;
-    // Hold the first card briefly, then give it a long scroll range to rise.
-    // The longer intro is set on .svc-stage so this remains scroll-driven.
-    const lead = intro * LEAD;
-    const v =Math.round(1000 * Math.min(1, Math.max(0, (s - lead) / (intro - lead)))) / 1000;
+    // the first card rises over the intro, from the moment the dark is up
+    const v = Math.round(1000 * Math.min(1, Math.max(0, s / intro))) / 1000;
     if (v !== reveal) {
       reveal = v;
       tickList.style.opacity = v;
@@ -658,8 +655,7 @@
     const end = pts[pts.length - 1];
     const now = window.scrollY - top;
     const aim = (smoothScroll.targetScroll ?? window.scrollY) - top;
-    // The empty lead-in is only for entering Service. On the way back up,
-    // don't turn it into a second stop between the first card and The Core.
+    // the way in and out over the Core is riseIn's, not a stop to settle on
     if (aim < intro) { anchor = 0; return; }
     if (aim >= end - 1) { anchor = pts.length - 1; return; }
     let i = 0;
@@ -684,12 +680,13 @@
     });
   };
   let lastWheel = 0;
-  // The intro: once the first card peeks up from the foot of the screen on
-  // the way down, it rises the rest of the way by itself and the room snaps
-  // there; scrolling back up from it, it drops back out of sight the same
-  // way, onto the bare screen. The wheel is shut off meanwhile, and only comes
-  // back once the gesture that set it going has ended (a trackpad coasts on
-  // for a while after the fingers lift), so the next move takes a fresh scroll.
+  // The way in: as soon as the dark shows at the foot of the Core on the way
+  // down, it fills the screen and the first card rises after it, one glide
+  // with no stop between; scrolling back up from the card, it drops back out
+  // of sight the same way, onto the bare screen. The wheel is shut off
+  // meanwhile, and only comes back once the gesture that set it going has
+  // ended (a trackpad coasts on for a while after the fingers lift), so the
+  // next move takes a fresh scroll.
   let rising = false;
   const riseIn = (up) => {
     rising = true;
@@ -699,14 +696,23 @@
     snapping = performance.now() + 3000;
     smoothScroll.stop();
     const top = stageY();
-    // down, it only has to go as far as the card is out of sight: the screen
-    // stands still from there to the top of the stage, so the rest is a jump
-    smoothScroll.scrollTo(top + (up ? intro : intro * LEAD), {
-      duration: RISE_TIME,
-      easing: (t) => t,   // the card's own rise eases already
+    const from = window.scrollY - top;
+    // what is left of the dark's way up (none, once it fills the screen or
+    // going back), then the card's: both in one glide, each at its own pace
+    const cover = up ? Math.max(0, -from) : 0;
+    const coverTime = cover ? COVER_TIME * Math.max(0.35, Math.min(1, cover / window.innerHeight)) : 0;
+    const share = coverTime / (coverTime + RISE_TIME);      // of the time
+    const part = cover ? cover / (cover + intro) : 0;       // of the way
+    const glide = (t) => {
+      if (t >= share) return part + (1 - part) * ((t - share) / (1 - share)); // the card's own rise eases already
+      const k = t / share;
+      return part * (k < 0.5 ? 2 * k * k : 1 - 2 * (1 - k) * (1 - k));
+    };
+    smoothScroll.scrollTo(top + (up ? intro : 0), {
+      duration: coverTime + RISE_TIME,
+      easing: glide,
       force: true,
       onComplete: () => {
-        if (!up) smoothScroll.scrollTo(top, { immediate: true, force: true });
         snapping = 0;
         const release = () => {
           if (performance.now() - lastWheel < GESTURE_GAP) { setTimeout(release, 60); return; }
@@ -737,10 +743,11 @@
       const pts = stops();
       if (s <= 0) anchor = 0;
       else if (s >= pts[pts.length - 1]) anchor = pts.length - 1;
-      if (s > intro * LEAD && s < intro - 2) {
-        if (smoothScroll.direction > 0) { riseIn(true); return; }
-        if (smoothScroll.direction < 0) { riseIn(false); return; }
-      }
+      // the dark counts from its first sliver, where it slides up over the
+      // pinned Core (below 720px the Core isn't pinned and just scrolls off)
+      const peek = window.innerWidth >= 720 ? 2 - window.innerHeight : 0;
+      if (smoothScroll.direction > 0 && s > peek && s < intro - 2) { riseIn(true); return; }
+      if (smoothScroll.direction < 0 && s > 0 && s < intro - 2) { riseIn(false); return; }
       clearTimeout(settleTimer);
       if (inView) settleTimer = setTimeout(() => settle(false), SETTLE_DELAY);
     });

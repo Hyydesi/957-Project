@@ -289,6 +289,29 @@ const pixelReveal = (() => {
   return play;
 })();
 
+// ---------- Nav: the menu titles' hover ----------
+// Hovered, a word on the nav builds itself again out of pixel blocks, as the
+// menu's titles do. The blocks are drawn inside the link, so they go through
+// the same difference blend as its text. The word gets its own <span> on the
+// first hover: the loader's scramble and the CMS both rewrite the link's text.
+document.querySelectorAll('.hnav__links a, .hnav__cta, .hnav__back').forEach((el) => {
+  el.addEventListener('mouseenter', (e) => {
+    // what lies under the cursor right now: About's light panel (its stepped
+    // edge counts, hit testing follows the clip) turns the hover colour round
+    const under = document.elementsFromPoint(e.clientX, e.clientY).find((n) => !n.closest('.hnav'));
+    el.classList.toggle('is-on-light', !!(under && under.closest('#abLight')));
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let word = el.querySelector(':scope > span');
+    if (!word) {
+      word = document.createElement('span');
+      word.append(...el.childNodes);
+      el.append(word);
+    }
+    if (word.dataset.pxBusy) return;
+    pixelReveal(word, { duration: 900, replay: true, local: [] });
+  });
+});
+
 // ---------- Nav theme swap (dark/light) based on section behind it ----------
 const nav = document.getElementById('nav');
 // Exclude the nav itself — it also carries [data-theme] to set its own
@@ -1137,6 +1160,20 @@ if (heroStage && heroMedia) {
   }
 
   btn.addEventListener('click', () => set(!root.classList.contains('is-menu-open')));
+
+  // case studies: Back returns to the page it was opened from, at the place it
+  // was left; opened straight from outside, it follows its link to Works
+  const back = document.getElementById('navBack');
+  if (back) {
+    back.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      let ours = false;
+      try { ours = new URL(document.referrer).origin === location.origin; } catch (err) {}
+      if (!ours || history.length < 2) return;
+      e.preventDefault();
+      history.back();
+    });
+  }
 
   // case studies: the hero title runs exactly as wide as the facts and the
   // line under it, from the facts' left edge to the line's right edge
@@ -2372,11 +2409,12 @@ const heroReel = (() => {
   const hero = document.getElementById('hero');
   if (!reel || !hero || typeof PROJECTS === 'undefined' || !PROJECTS.length) return null;
   const track = reel.querySelector('.hx__track');
-  const bg = Array.from(hero.querySelectorAll('.hx__bg img'));
+  const bgWrap = hero.querySelector('.hx__bg');
   const yearEl = document.getElementById('heroYear');
   const namesEl = document.getElementById('heroNames');
   const N = PROJECTS.length;
   const SPAN = 3;           // slides either side of the middle one
+  const REACH = 2;          // the furthest one step may go and still land among them
   const STEP_MS = 950;      // matches .hx__track.is-moving
   const DWELL_MS = 3400;    // how long each project holds the frame
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2387,35 +2425,29 @@ const heroReel = (() => {
   let timer = 0;
   let running = false;
   let hovering = false;
-  let front = 0;
+  let pos = 0;              // steps taken; the column stands at -pos pitches
 
+  // The column only ever moves on. A slide that has gone out of sight at one
+  // end is carried round to the other (a whole turn of the seven) and given
+  // its next project there, off screen — so the pictures in view are never
+  // touched and nothing has to be decoded again as a step lands.
   const go = (dir) => {
     if (busy || !dir) return;
     busy = true;
     clearTimeout(timer);
-    const a = slides[0].getBoundingClientRect();
-    const b = slides[1].getBoundingClientRect();
-    const across = getComputedStyle(track).flexDirection === 'row';
-    const pitch = across ? b.left - a.left : b.top - a.top;
-    track.classList.add('is-moving');
-    track.style.setProperty('--shift', `${(-dir * pitch).toFixed(2)}px`);
-    slides[SPAN].classList.remove('is-active');
-    slides[SPAN + dir].classList.add('is-active');
+    pos += dir;
     active = mod(active + dir);
+    track.classList.add('is-moving');
+    track.style.setProperty('--pos', pos);
+    mark();
     nameCol.move(dir);
     label();
     let settled = false;
     const settle = () => {
       if (settled) return;
       settled = true;
-      // put the column back under the frame with the next projects loaded,
-      // all at once, so nothing is seen to move
-      track.classList.add('is-reset');
       track.classList.remove('is-moving');
-      track.style.setProperty('--shift', '0px');
       paint();
-      void track.offsetWidth;
-      track.classList.remove('is-reset');
       busy = false;
       schedule();
     };
@@ -2436,129 +2468,147 @@ const heroReel = (() => {
     img.decoding = 'async';
     slide.appendChild(img);
     slide.addEventListener('click', () => {
-      const off = k - SPAN;
+      const off = rowOf(k) - pos;
       if (off === 0) {
         if (typeof window.openProjectModal === 'function') window.openProjectModal(active);
-      } else go(off);
+      } else go(Math.max(-REACH, Math.min(REACH, off)));
     });
     track.appendChild(slide);
     return slide;
   });
 
-  // the names down the right edge, as The Core's word columns run: the
-  // projects over and over, each row pushed out along a wave, the column
-  // sliding a row on with every step so it never runs out. The row level
-  // with the frame is the project shown, white, behind a caret, decoding
-  // in as it lands (as .cf__word.focused does)
+  const COUNT = slides.length;
+  const turn = slides.map(() => 0);   // how many times round each slide has been carried
+  const rowOf = (k) => k - SPAN + turn[k] * COUNT;
+
+  // the names down the right edge: each project once, on a "<" as The Core's
+  // word columns bow — the one level with the frame furthest out, the rest
+  // falling back to the edge above and below. They run along the curve in
+  // time with the column; one that fades out at the top comes round again at
+  // the foot. The one in the middle is white, behind a caret, decoding in as
+  // it lands (as .cf__word.focused does)
   const nameCol = (() => {
-    const rowsAbove = Math.ceil(16 / N) * N + 2 * N; // whole runs of the projects above the middle, two spare to wrap on
-    const rows = rowsAbove * 2 + 3 * N;              // …and as many below
+    const HALF = Math.min(N / 2, 5.5);   // rows from the middle to where a name has gone
     const DECODE_GLYPHS = '.:-=+*#%@';
-    const items = Array.from({ length: rows }, (_, r) => {
-      const i = r % N;
+    const items = PROJECTS.map((p, i) => {
       const li = document.createElement('li');
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = PROJECTS[i].name;
-      btn.dataset.name = PROJECTS[i].name;
+      btn.textContent = p.name;
+      btn.dataset.name = p.name;
       btn.tabIndex = -1;
       btn.addEventListener('click', () => {
         let off = mod(i - active);
         if (off > N / 2) off -= N;
-        go(Math.max(-SPAN, Math.min(SPAN, off)));
+        go(Math.max(-REACH, Math.min(REACH, off)));
       });
       li.appendChild(btn);
       namesEl.appendChild(li);
       return { li, btn, i };
     });
-    let cur = 0;        // rows travelled, wrapped back by N now and then
-    let target = 0;
-    let drift = 0;      // the same, never wrapped, for the wave's phase
+    let cur = 0;
+    let from = 0;
+    let to = 0;
+    let t0 = 0;
     let focus = -1;
     let raf = 0;
     const decode = (btn) => {
       if (still) return;
       const text = btn.dataset.name;
-      const t0 = performance.now();
+      const start = performance.now();
       const tick = (now) => {
-        const k = Math.min(1, (now - t0) / 420);
+        const k = Math.min(1, (now - start) / 420);
         const locked = Math.floor(k * k * text.length * 1.15);
         btn.textContent = k >= 1 ? text : Array.from(text, (c, j) => (j < locked || c === ' '
           ? c : DECODE_GLYPHS[(Math.random() * DECODE_GLYPHS.length) | 0])).join('');
         if (k < 1) btn._raf = requestAnimationFrame(tick);
       };
       cancelAnimationFrame(btn._raf);
-      tick(t0);
+      tick(start);
     };
-    const frame = () => {
-      raf = 0;
-      const d = target - cur;
-      const move = Math.abs(d) < 0.001 ? d : d * (still ? 1 : 0.075);
-      cur += move;
-      drift += move;
-      const rowH = items[0].li.offsetHeight || 1;
-      const unit = parseFloat(getComputedStyle(hero).getPropertyValue('--u')) || rowH / 39;
-      const range = 72 * (unit || 1);
-      namesEl.style.transform = `translate3d(0,${(-(rowsAbove + active0 + cur + 0.5) * rowH).toFixed(2)}px,0)`;
+    // the column's own curve, .hx__track's cubic-bezier(.76,0,.24,1)
+    const ease = (t) => (t < 0.5 ? 8 * t ** 4 : 1 - ((-2 * t + 2) ** 4) / 2);
+    let rowH = 0;
+    let range = 0;
+    const measure = () => {
+      rowH = items[0].li.offsetHeight || 1;
+      range = rowH * 1.85;
+    };
+    const place = () => {
       items.forEach(({ li, i }) => {
-        // the wave runs by the project, not the row, so a wrap never jolts it
-        const x = ((Math.sin(12 * i + drift * 1.1 - Math.PI / 2) + 1) / 2) * range;
-        li.style.transform = `translate3d(${(-x).toFixed(2)}px,0,0)`;
+        // rows below the middle, on the ring of N
+        const d = mod(i - cur + N / 2) - N / 2;
+        const off = Math.min(1, Math.abs(d) / HALF);
+        const x = range * Math.cos((off * Math.PI) / 2) ** 2;
+        const near = Math.min(1, ((1 - off) * HALF) / 0.5);
+        li.style.transform = `translate3d(${(-x).toFixed(2)}px,${(d * rowH).toFixed(2)}px,0)`;
+        li.style.opacity = near.toFixed(3);
+        li.style.visibility = near < 0.01 ? 'hidden' : '';
       });
-      const row = rowsAbove + active0 + Math.round(cur);
-      if (row !== focus) {
-        if (items[focus]) { items[focus].li.classList.remove('is-focus'); items[focus].li.removeAttribute('aria-current'); }
-        focus = row;
-        items[row].li.classList.add('is-focus');
-        items[row].li.setAttribute('aria-current', 'true');
-        decode(items[row].btn);
-      }
-      if (Math.abs(target - cur) > 0.0005) raf = requestAnimationFrame(frame);
+      const mid = mod(Math.round(cur));
+      if (mid === focus) return;
+      if (items[focus]) { items[focus].li.classList.remove('is-focus'); items[focus].li.removeAttribute('aria-current'); }
+      focus = mid;
+      items[mid].li.classList.add('is-focus');
+      items[mid].li.setAttribute('aria-current', 'true');
+      decode(items[mid].btn);
     };
-    const active0 = active;
+    const frame = (now) => {
+      const t = still ? 1 : Math.min(1, Math.max(0, (now - t0) / STEP_MS));
+      cur = from + (to - from) * ease(t);
+      place();
+      raf = t < 1 ? requestAnimationFrame(frame) : 0;
+    };
     return {
       move(dir) {
-        target += dir;
-        // the list repeats every N rows: once a whole run has gone by, step
-        // back a run, unseen
-        if (target >= N && cur >= N) { target -= N; cur -= N; }
-        if (target <= -N && cur <= -N) { target += N; cur += N; }
+        from = cur;
+        to = Math.round(to) + dir;
+        t0 = performance.now();
         if (!raf) raf = requestAnimationFrame(frame);
       },
-      draw() { if (!raf) raf = requestAnimationFrame(frame); },
+      draw() { measure(); place(); },
     };
   })();
   window.addEventListener('resize', () => nameCol.draw());
 
-  function paint() {
+  // which slide holds the middle
+  function mark() {
     slides.forEach((slide, k) => {
-      const p = PROJECTS[mod(active + k - SPAN)];
-      const img = slide.firstChild;
-      const src = cover(p);
-      if (img.getAttribute('src') !== src) img.setAttribute('src', src);
-      const mid = k === SPAN;
+      const mid = rowOf(k) === pos;
+      const p = PROJECTS[mod(rowOf(k))];
       slide.classList.toggle('is-active', mid);
       slide.setAttribute('aria-label', mid ? `Open ${p.name}` : `Show ${p.name}`);
       slide.tabIndex = mid ? 0 : -1;
     });
   }
 
+  function paint() {
+    slides.forEach((slide, k) => {
+      // out past either end: round to the other
+      while (rowOf(k) < pos - SPAN) turn[k] += 1;
+      while (rowOf(k) > pos + SPAN) turn[k] -= 1;
+      slide.style.setProperty('--turn', turn[k] * COUNT);
+      const img = slide.firstChild;
+      const src = cover(PROJECTS[mod(rowOf(k))]);
+      if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+    });
+    mark();
+  }
+
+  // the big dark copy behind: one picture per project, loaded once and kept,
+  // so a step only fades between two that are already there
+  const backs = PROJECTS.map((p) => {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.decoding = 'async';
+    img.src = cover(p);
+    return img;
+  });
+  bgWrap.replaceChildren(...backs);
+
   function label() {
-    const p = PROJECTS[active];
-    yearEl.textContent = p.year || '';
-    // the big dark copy behind: load the next one on the back image, then
-    // swap them over
-    const src = cover(p);
-    if (bg[front].getAttribute('src') === src) return;
-    const back = bg[1 - front];
-    const show = () => {
-      back.classList.add('is-on');
-      bg[front].classList.remove('is-on');
-      front = 1 - front;
-    };
-    back.setAttribute('src', src);
-    if (back.decode) back.decode().then(show, show);
-    else show();
+    yearEl.textContent = PROJECTS[active].year || '';
+    backs.forEach((img, i) => img.classList.toggle('is-on', i === active));
   }
 
   function schedule() {
